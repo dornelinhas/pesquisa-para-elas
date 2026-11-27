@@ -1,0 +1,104 @@
+# Pesquisa para Elas — painel das mentoras
+
+Painel preparado em 18/11/2026, com 15 semanas e 18 registros de encontros do calendário enviado. Paleta Essencial do Guia de Marca Pesquisa para Elas: roxo #542099, amarelo #F4C542, lavanda #E5E0EC, off-white #F7F5F0 e grafite #29252D.
+
+## O que está pronto
+
+- Histórico das Semanas 1 a 4, distinguindo títulos publicados, propostas dos documentos e informações ainda não comprovadas.
+- Atividades e apoio específico às mentoras nas Semanas 5 a 15.
+- Calendário mensal, filtros por tipo de encontro e filtro de encontros sem convidada.
+- Botão de manifestação de interesse para encontros futuros sem convidada.
+- Download da data em formato .ics, sem inventar horários.
+- Anexos editáveis das Semanas 5 a 15 e originais fornecidos da Semana 4.
+- Versão para impressão do guia completo.
+- Layout adaptável a celular, busca por tema e navegação por teclado.
+
+## Estado da publicação
+
+Publicado em 18/11/2026 em https://pesquisa-para-elas-mentoras.vercel.app, com Supabase conectado. O acesso sem login foi autorizado pela coordenação e liberado na Vercel. O endpoint de conteúdo foi verificado na publicação e retornou 15 semanas, 18 registros de agenda e formulário habilitado. A prévia offline permanece com opção de copiar a manifestação, sem simular envio.
+
+Projeto Vercel: `prj_sRebQdUoNm0eQN2SnkEBxWDV09px`. Projeto Supabase: `gyjtulsrrumjyybygmcz`, organização Pesquisa para elas, região São Paulo. A coordenação consulta manifestações em `ppe_interests` pelo painel do Supabase. Há uma rotina autorizada de verificação horária de novas contribuições, com envio por Gmail para esquisapraelasoficial@gmail.com.
+
+## Banco de dados
+
+Aplicar `supabase/schema.sql` em um projeto novo e depois `supabase/seed.sql`. Antes de aplicar em projeto existente, conferir conflitos de nomes. Não executar novamente os arquivos sem revisar: os scripts criam tabelas e inserem dados iniciais, não sobrescrevem uma instalação anterior.
+
+Tabelas:
+
+| Tabela | Uso | Acesso público |
+| --- | --- | --- |
+| ppe_weeks | Conteúdo e links de cada semana | Leitura das linhas visíveis |
+| ppe_events | Datas, tema, convidada, links e abertura para propostas | Leitura das linhas visíveis |
+| ppe_settings | Links gerais e informações do programa | Leitura do registro program |
+| ppe_interests | Nome, e-mail e proposta de uma mentora | Inserção limitada; nenhuma leitura ou atualização |
+
+As tabelas usam RLS. Contribuições só entram com consentimento e status pending. Podem se referir a um evento futuro aberto ou a uma sugestão geral (event_id nulo). A restrição única de evento/e-mail evita cadastros repetidos. O formulário é uma manifestação não autenticada: o nome e o e-mail precisam ser verificados pela coordenação antes de confirmar uma convidada. As notificações são enviadas por uma automação do ChatGPT a cada hora, usando os conectores Supabase e Gmail. Isso depende de as conexões permanecerem ativas; não é um envio instantâneo pelo servidor Vercel.
+
+A coordenação consulta e atualiza registros pelo painel do Supabase. Ao confirmar uma convidada, atualizar `content.speaker`, `content.speaker_status` para `confirmada` e `content.accept_interest` para `false` em ppe_events. Ao mudar a data, manter `event_date` e `content.date` iguais. Informações de horário e link ficam em `content.time` e `content.meeting_url`.
+
+Para atualizar uma semana, editar o JSON content de ppe_weeks, mantendo number igual ao campo number da tabela. Os links específicos são classroom_url e materials_url. Os anexos oficiais e as entregas continuam no Classroom.
+
+## Vercel
+
+Configuração preparada: framework Other, comando `npm run build`, saída `dist`, funções em `api/`, Node 22 ou superior. Não há dependências externas. Configurar `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` no projeto Vercel. Não usar chave secret nem service_role no navegador ou nos arquivos. A chave publicável só alcança o permitido pelas políticas do banco.
+
+O endpoint /api/content lê o currículo publicado e usa cache de até 60 segundos. O endpoint /api/interests valida o formulário e insere usando as permissões públicas restritas. A interface só mostra sucesso após resposta 201. Se o banco estiver indisponível, o currículo de referência continua disponível e não há falsa confirmação de envio.
+
+Publicar o conteúdo curricular não concede acesso aos documentos privados do Drive nem à sala do Classroom. Antes de divulgar às mentoras, definir o público do site na Vercel e conferir as permissões dos links externos.
+
+## Pendências de conteúdo
+
+1. Links específicos das futuras atividades no Classroom. Os links da sala, guias beta, grupo de mentoras e pastas de entregas das Semanas 2 a 4 já foram adicionados.
+2. Enunciados completos das Semanas 1 a 3: os prints confirmam títulos, não todas as instruções nem a conclusão por cada participante.
+3. Horários, temas e convidadas das palestras/workshops; sugestões editoriais estão identificadas.
+4. Produto final e duração das apresentações.
+5. Datas históricas divergentes: preservou-se o calendário; notas registram datas do Classroom. As Semanas 1 e 2 compartilham 18/10 no calendário original.
+6. O calendário é uma importação da exportação enviada, não uma sincronização automática com a Agenda.
+
+## Verificação
+
+`npm run build` confere as 15 semanas, os 18 registros de agenda e todos os anexos. `npm test` verifica validação, recusa de outra origem e falha explícita quando o banco não está configurado. A interface foi conferida no navegador em desktop e em largura de 390 pixels. No Supabase, a inserção pública restrita foi testada em transação revertida; leitura e atualização pública de manifestações foram negadas. O diagnóstico de segurança retornou zero alertas. A publicação respondeu HTTP 200 em `/api/content`, com as 15 semanas e os 18 registros de agenda esperados. Um teste real de sugestão geral foi enviado no site e identificado como Teste técnico do painel; seu aviso Gmail foi enviado e registrado, e seu status foi marcado declined para não ser tratado como proposta real.
+
+## Documentação técnica consultada
+
+- https://supabase.com/docs/guides/database/postgres/row-level-security
+- https://supabase.com/docs/guides/getting-started/api-keys
+- https://vercel.com/docs/project-configuration/vercel-json
+- https://vercel.com/docs/functions/runtimes/node-js
+
+## Atualização de 18/11/2026 — links, formulários e avisos
+
+- Área Formulários obrigatórios: datas 12/11/2026, 30/11/2026, 14/12/2026, 18/01/2027, 01/02/2027 e 15/02/2027. Esta orientação posterior da coordenação substitui as datas de formulários da exportação original; as demais datas do currículo foram preservadas.
+- Links 1 a 4 das mentoras associados às quatro primeiras datas, conforme confirmação da coordenação. Faltam apenas links 5 e 6 das mentoras. Esta aba é exclusiva das mentoras; a área das mentoradas será criada posteriormente. Todos os formulários das mentoras são obrigatórios até o fim do programa. As datas indicam liberação, não fechamento.
+- A tabela ppe_form_links aplica RLS por release_date no fuso America/Fortaleza. URLs futuras não estão no data.json, no código publicado ou na resposta pública da API. O site não controla quem já possui um link direto do Google Forms.
+- O painel não lê respostas nem marca participantes como tendo respondido.
+- A automação horária “Contribuições Pesquisa para Elas” encaminha propostas ao endereço exato informado: esquisapraelasoficial@gmail.com. Antes de enviar, confere a marca PPE-PROPOSTA-UUID em Enviados; o histórico privado fica em ppe_email_notifications. Não confirma convidadas e não responde às proponentes. ID de manutenção da automação: Automation_39a2084aba34819196308cd0ead1a3e0.
+- Teste integrado: sugestão geral registrada pela interface, e-mail de teste enviado pelo Gmail (ID 1a1f0af56dc5a85f). O envio foi aceito pelo Gmail; a leitura ou entrega na caixa destinatária não foi verificada.
+- Diagnóstico de segurança após as alterações: zero alertas. Teste com papel anon mostrou somente o formulário 1 e negou leitura das propostas e do histórico de e-mails.
+
+### Recriar uma instalação nova
+
+Após schema.sql e seed.sql, aplicar notifications.sql, update_links.sql, form_links.sql e update_form_dates.sql. Não reaplicar esses arquivos em uma instalação existente. O script prepare_data.py representa a importação original e não deve ser usado para sobrescrever as atualizações atuais.
+
+### Manutenção
+
+Para adicionar um formulário, inserir em ppe_form_links o número 1 a 6, audience mentora ou mentorada, release_date conforme a data aprovada e url fornecida pela coordenação. Para consultar propostas, usar ppe_interests no painel Supabase; ppe_email_notifications registra o envio. Nenhuma dessas duas tabelas tem leitura pública. As permissões dos arquivos do Google Drive e Classroom continuam sendo controladas pelo Google.
+
+## Organização editorial e identidade visual
+
+A biblioteca contém os oito guias localizados na pasta informada pela coordenação, com títulos originais e links diretos. A associação às semanas é uma sugestão complementar por tema, sem criar leitura obrigatória. Os PDFs originais permanecem no Drive.
+
+A página #publicacoes contém 33 blocos, três por semana de 5 a 15: atividade, material de apoio e orientação exclusiva à mentora. Cada bloco pode ser copiado; os textos também estão em dist/docs/publicacoes-classroom.md. A atividade mantém o mesmo Plano iniciado na Semana 4, usa uma entrega por semana e não exige aprovação da mentora.
+
+Para reproduzir uma instalação nova, aplicar também update_publications.sql após as demais atualizações. O documento de trabalho Google Docs recebeu os links atuais da sala, contato das mentoras e catálogo dos guias.
+
+Foram preservados os originais da Semana 4 e os 22 anexos editáveis das Semanas 5 a 15. A publicação dessas atividades no Classroom continua a cargo da equipe, conforme o fluxo solicitado. A área das mentoradas permanece para uma etapa posterior. Horários, convidadas, formato final do trabalho e links dos formulários 5 e 6 dependem de informação da coordenação.
+
+
+## Mural e agenda — revisão de 19/11/2026
+
+O mural segue os 30 nomes da coluna Nome da aba mentoras aprovadas, conforme confirmação explícita da coordenação, terminando com Ana Carolina Moreira da Costa. O cruzamento normalizado com a coluna de nome da aba Inscrição - Mentoras não retornou correspondências exatas. As apresentações permanecem em aberto; nenhuma bio foi atribuída por semelhança ou por posição da linha. Publicam-se somente nome e áreas fornecidas, sem contatos, idades, Lattes ou planilha original.
+
+O diretório está organizado por área, com busca e filtros, sem flores ou fundos decorativos nos perfis. A agenda oferece calendário mensal, lista de todo o programa, busca, filtros de tipo e período e detalhes de preparação e conexão com a semana. Temas sugeridos e informações pendentes estão identificados. O percurso oferece visualização de entregas e blocos expansíveis de orientações.
+
+Catálogo público: scripts/mentor_catalog.json, dist/data.json e ppe_settings.content.mentors. São 30 perfis. Fotos e bios futuras serão incorporadas quando fornecidas pela coordenação.

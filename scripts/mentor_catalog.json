@@ -1,0 +1,290 @@
+{
+  "source": "site mural.xlsx, aba mentoras aprovadas, coluna Nome (30 nomes, até Ana Carolina), conforme confirmação expressa da coordenação em 19/11/2026. Nenhum dos 30 nomes coincide com a aba de inscrições; bios permanecem vazias. Sem contatos, idade ou dados de pareamento.",
+  "mentors": [
+    {
+      "name": "Yasmin Goncalves Silva",
+      "area": "Ciências Humanas",
+      "areas": [
+        "Ciências Humanas"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Isabella Lopes Rocha",
+      "area": "Tecnologia e Engenharias",
+      "areas": [
+        "Tecnologia e Engenharias",
+        "Ciências Biológicas",
+        "Ciências Exatas"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Maynara Karin Souza Oliveira",
+      "area": "Ciências Biológicas",
+      "areas": [
+        "Ciências Biológicas",
+        "Ciências Exatas",
+        "Ciências Naturais e da Terra"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Maria Luiza Barcelos Annunziata",
+      "area": "Ciências Naturais e da Terra",
+      "areas": [
+        "Ciências Naturais e da Terra",
+        "Ciências Exatas",
+        "Ciências Biológicas"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Sofia Alves",
+      "area": "Ciências Biológicas",
+      "areas": [
+        "Ciências Biológicas",
+        "Ciências Exatas",
+        "Ciências Naturais e da Terra"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Juliana Assis Barboza",
+      "area": "Tecnologia e Engenharias",
+      "areas": [
+        "Tecnologia e Engenharias",
+        "Ciências Humanas"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Sophia Romeiro Lopes",
+      "area": "Ciências Biológicas",
+      "areas": [
+        "Ciências Biológicas",
+        "Ciências Exatas",
+        "Tecnologia e Engenharias"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Marina Nunes dos Santos",
+      "area": "Ciências Exatas",
+      "areas": [
+        "Ciências Exatas",
+        "Ciências Biológicas",
+        "Tecnologia e Engenharias"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Ana Clara de Oliveira Amorim",
+      "area": "Ciências Biológicas",
+      "areas": [
+        "Ciências Biológicas",
+        "Ciências Exatas",
+        "Ciências Naturais e da Terra"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Emily Magalhães de Almeida",
+      "area": "Ciências Humanas",
+      "areas": [
+        "Ciências Humanas",
+        "Ciências Naturais e da Terra",
+        "Tecnologia e Engenharias"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Helena Braz Reis",
+      "area": "Tecnologia e Engenharias",
+      "areas": [
+        "Tecnologia e Engenharias",
+        "Ciências Humanas",
+        "Ciências Exatas"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Leila Cristina de Farias",
+      "area": "Ciências Exatas",
+      "areas": [
+        "Ciências Exatas",
+        "Ciências Naturais e da Terra",
+        "Tecnologia e Engenharias"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Elisa Aparecida Martins de Oliveira",
+      "area": "Tecnologia e Engenharias",
+      "areas": [
+        "Tecnologia e Engenharias",
+        "Ciências Naturais e da Terra",
+        "Ciências Biológicas"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Camila Fumagalli Mehl Lima",
+      "area": "Tecnologia e Engenharias",
+      "areas": [
+        "Tecnologia e Engenharias",
+        "Ciências Exatas",
+        "Ciências Naturais e da Terra"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Júlia Costa Vale Moura",
+      "area": "Ciências Biológicas",
+      "areas": [
+        "Ciências Biológicas",
+        "Ciências Humanas",
+        "Ciências Exatas"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Roberta Doralice Gonçalves dos Santos",
+      "area": "Ciências Biológicas",
+      "areas": [
+        "Ciências Biológicas",
+        "Tecnologia e Engenharias",
+        "Ciências Naturais e da Terra"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Luísa Carvalho Jordão Botelho",
+      "area": "Ciências Humanas",
+      "areas": [
+        "Ciências Humanas",
+        "Ciências Exatas"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Juliane dos Anjos Silva",
+      "area": "Tecnologia e Engenharias",
+      "areas": [
+        "Tecnologia e Engenharias",
+        "Ciências Exatas",
+        "Ciências Humanas"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Beatriz Aldana Bezerra",
+      "area": "Ciências Naturais e da Terra",
+      "areas": [
+        "Ciências Naturais e da Terra",
+        "Ciências Biológicas",
+        "Ciências Humanas"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Beatriz Amaral Silva",
+      "area": "Ciências Biológicas",
+      "areas": [
+        "Ciências Biológicas"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Isabelle Luz Leme",
+      "area": "Ciências Humanas",
+      "areas": [
+        "Ciências Humanas",
+        "Tecnologia e Engenharias",
+        "Ciências Biológicas"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Rafaella Rodrigues Pereira Scanzi Santos",
+      "area": "Ciências Biológicas",
+      "areas": [
+        "Ciências Biológicas",
+        "Ciências Naturais e da Terra",
+        "Ciências Humanas"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Mariana Inês Costenaro",
+      "area": "Ciências Biológicas",
+      "areas": [
+        "Ciências Biológicas",
+        "Ciências Humanas",
+        "Ciências Exatas"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Cibele Ferreira de Freitas",
+      "area": "Ciências Humanas",
+      "areas": [
+        "Ciências Humanas",
+        "Tecnologia e Engenharias",
+        "Ciências Naturais e da Terra"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Marina Ketelly da Silva Andurand",
+      "area": "Ciências Naturais e da Terra",
+      "areas": [
+        "Ciências Naturais e da Terra",
+        "Ciências Humanas",
+        "Ciências Exatas"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Nayla Moraes Ferreira",
+      "area": "Tecnologia e Engenharias",
+      "areas": [
+        "Tecnologia e Engenharias",
+        "Ciências Exatas",
+        "Ciências Naturais e da Terra"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Anna Luiza Pollastri",
+      "area": "Ciências Biológicas",
+      "areas": [
+        "Ciências Biológicas",
+        "Ciências Exatas"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Isadora Rafaela Moraes Gonzaga",
+      "area": "Ciências Naturais e da Terra",
+      "areas": [
+        "Ciências Naturais e da Terra"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Ana Ariely Lopes dos Santos",
+      "area": "Ciências Biológicas",
+      "areas": [
+        "Ciências Biológicas"
+      ],
+      "bio": ""
+    },
+    {
+      "name": "Ana Carolina Moreira da Costa",
+      "area": "Área a informar",
+      "areas": [],
+      "bio": ""
+    }
+  ]
+}

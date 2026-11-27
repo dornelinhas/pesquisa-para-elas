@@ -1,0 +1,6 @@
+begin;
+update public.ppe_settings set content=content||'{"classroom_url": "https://classroom.google.com/c/ODg5NDc2MjI2NTMz?cjc=6hjgjen7", "guides_url": "https://drive.google.com/drive/folders/1iIV8o-tSJKhFzn-DjY3p-fTBe-U_f26w?usp=sharing", "contact_url": "https://chat.whatsapp.com/FE1qOrHicivFIkXXvjZTh7", "notification_email": "esquisapraelasoficial@gmail.com"}'::jsonb where id='program';
+update public.ppe_weeks set content=content||'{"submissions_url": "https://drive.google.com/drive/folders/11uxnZ2Y8PVS0VuewokbMDIHz0XSFo7yT3LBKPzpeX8A0JWon-PuwxvFDCvE4Pzb_p6qUTfIa?usp=sharing"}'::jsonb,updated_at=now() where number=2;
+update public.ppe_weeks set content=content||'{"submissions_url": "https://drive.google.com/drive/folders/1pPuHg6lHdI2RHjcdxvKRS03O0zLxxcG26XfXdEBq4chm-Ot0ewrldtIqipcJKBLT2xaldYLf?usp=sharing"}'::jsonb,updated_at=now() where number=3;
+update public.ppe_weeks set content=content||'{"submissions_url": "https://drive.google.com/drive/folders/1S8dqt0ZeU0ngQjZgjYzGbl1JzdcMU_PenY8GsFpAWgQnq0kwGpoZdU-EizDUR-rAD0fLmzOf?usp=sharing"}'::jsonb,updated_at=now() where number=4;
+commit;
