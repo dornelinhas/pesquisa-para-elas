@@ -1,9 +1,10 @@
 // Painel das mentoradas: percurso, materiais compartilhados, mural autorizado e anotações locais
-let D, page = 'inicio', weekSearch = '', materialSearch = '', eventSearch = '', eventKind = 'all', selectedNoteWeek = '';
+let D, page = 'inicio', weekSearch = '', materialSearch = '', eventSearch = '', eventKind = 'all', selectedNoteWeek = '', agendaView = 'calendar', agendaRange = 'all', month = '', selectedDay = '';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 const copy = (key, fallback) => String(D?.panel_copy?.[key] || fallback);
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date());
+month = today().slice(0, 7);
 const date = (s, o = { day:'2-digit', month:'short' }) => s ? new Intl.DateTimeFormat('pt-BR', { ...o, timeZone:'America/Fortaleza' }).format(new Date(s + 'T12:00:00')) : 'Data a confirmar';
 const safeURL = value => { try { const u = new URL(String(value || ''), location.href); return ['https:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } };
 const url = value => {
@@ -77,9 +78,20 @@ const views = {
     return `<div class="eyebrow">COMUNIDADE · TURMA 2026</div><h1>${esc(copy('mentoradas.mural.title','Mural das pesquisadoras'))}</h1><p class="muted">${esc(copy('mentoradas.mural.intro','Este espaço reúne apenas perfis cuja autorização de publicação foi registrada pela equipe.'))}</p>${people.length ? `<div class="grid three">${people.map(profileCard).join('')}</div>` : '<section class="card empty-profile"><div class="eyebrow">EM BREVE</div><h2>O mural está sendo preparado</h2><p>Os perfis serão exibidos quando houver informações e autorização registradas.</p></section>'}`;
   },
   agenda() {
-    const kinds = [...new Set(D.events.map(e => e.kind).filter(Boolean))].sort((a,b) => a.localeCompare(b,'pt-BR'));
-    const filtered = eventList();
-    return `<div class="eyebrow">DATAS DO PROGRAMA</div><h1>${esc(copy('mentoradas.agenda.title','Agenda de encontros'))}</h1><p class="muted">${esc(copy('mentoradas.agenda.intro','Consulte as datas e abra o link do encontro quando ele estiver disponível.'))}</p><div class="agenda-controls"><label class="search-label">Buscar encontro<input id="event-search" class="search" type="search" value="${esc(eventSearch)}" placeholder="Nome, tema ou convidada"></label><label class="select-label">Tipo de encontro<select id="event-kind"><option value="all">Todos os tipos</option>${kinds.map(k => `<option value="${esc(k)}"${k===eventKind?' selected':''}>${esc(k)}</option>`).join('')}</select></label></div><p class="results-count" aria-live="polite">${filtered.length} encontros</p><div class="card agenda-list">${filtered.map(eventRow).join('') || '<p class="mini-note">Nenhum encontro corresponde à busca.</p>'}</div>`;
+    const [year, monthNumber] = month.split('-').map(Number);
+    const first = new Date(year, monthNumber - 1, 1);
+    const dayCount = new Date(year, monthNumber, 0).getDate();
+    const months = [...new Set([...(D.events || []).map(e => String(e.date || '').slice(0, 7)).filter(Boolean), month])].sort();
+    const kinds = [...new Set((D.events || []).map(e => e.kind).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const allMonthEvents = (D.events || []).filter(e => String(e.date || '').startsWith(month) && eventMatches(e));
+    const futureCount = (D.events || []).filter(e => e.date >= today()).length;
+    const monthName = date(month + '-01', { month:'long', year:'numeric' });
+    const monthWeeks = (D.weeks || []).filter(w => w.published === true && w.start.slice(0, 7) <= month && w.end.slice(0, 7) >= month);
+    return `<div class="intro-line"><div><div class="eyebrow">DATAS DO PROGRAMA</div><h1>${esc(copy('mentoradas.agenda.title', 'Agenda de encontros'))}</h1><p>${esc(copy('mentoradas.agenda.intro', 'Consulte as datas e abra o link do encontro quando ele estiver disponível.'))}</p></div>${D.calendar_url ? link(D.calendar_url, 'Abrir calendário') : ''}</div>
+      <div class="agenda-summary"><div><strong>${futureCount}</strong><span>encontros previstos a partir de hoje</span></div><div><strong>${allMonthEvents.length}</strong><span>eventos no mês selecionado</span></div><div><strong>${(D.events || []).length}</strong><span>eventos listados nesta área</span></div></div>
+      <section class="agenda-toolbar" aria-label="Organizar agenda"><div class="agenda-toolbar-top"><div class="segmented" role="group" aria-label="Visualização da agenda">${[['calendar','Calendário mensal'],['list','Lista do programa']].map(([view, label]) => `<button data-agenda-view="${view}" aria-pressed="${agendaView === view}" class="${agendaView === view ? 'active' : ''}">${label}</button>`).join('')}</div><label class="agenda-search-label">Buscar encontro<input id="event-search" type="search" class="search" value="${esc(eventSearch)}" placeholder="Nome, tema ou convidada"></label></div><div class="filterbar agenda-types">${[['all','Todos'], ...kinds.map(kind => [kind, kind])].map(([value, label]) => `<button class="filter ${eventKind === value ? 'active' : ''}" aria-pressed="${eventKind === value}" data-event-kind="${esc(value)}">${esc(label)}</button>`).join('')}</div>${agendaView === 'list' ? `<label class="agenda-period-label">Período<select id="agenda-range"><option value="all" ${agendaRange === 'all' ? 'selected' : ''}>Todo o programa</option><option value="upcoming" ${agendaRange === 'upcoming' ? 'selected' : ''}>A partir de hoje</option><option value="past" ${agendaRange === 'past' ? 'selected' : ''}>Datas anteriores</option></select></label>` : ''}</section>
+      ${agendaView === 'calendar' ? `<div class="calendar-layout"><div><section class="calendar"><div class="month-head"><label class="month-select-label">Mês<select id="agenda-month" aria-label="Escolher mês">${months.map(value => `<option value="${value}" ${value === month ? 'selected' : ''}>${date(value + '-01', { month:'long', year:'numeric' })}</option>`).join('')}</select></label><div class="month-nav">${button('prev-month', '‹', '', 'aria-label="Mês anterior"')}${button('next-month', '›', '', 'aria-label="Próximo mês"')}</div></div><div class="cal-grid">${['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(day => `<span class="dayname">${day}</span>`).join('')}${Array.from({ length:first.getDay() }, () => '<span></span>').join('')}${Array.from({ length:dayCount }, (_, index) => { const dateKey = `${month}-${String(index + 1).padStart(2, '0')}`; const entries = (D.events || []).filter(e => e.date === dateKey && eventMatches(e)); return `<button class="day ${entries.length ? 'has-events' : ''} ${dateKey === selectedDay ? 'selected' : ''} ${dateKey === today() ? 'today' : ''}" data-date="${dateKey}" aria-pressed="${dateKey === selectedDay}" aria-label="${date(dateKey, { day:'numeric', month:'long' })}, ${entries.length} evento(s)"><span>${index + 1}</span><span class="dots">${entries.slice(0, 4).map(() => '<i></i>').join('')}</span></button>`; }).join('')}</div><p class="cal-legend">Escolha uma data para consultar os eventos. Os dias destacados têm registros conforme o filtro selecionado.</p><div class="calendar-shortcuts">${button('agenda-today', 'Mês atual', 'text-button')}${button('clear-day', 'Mostrar mês inteiro', 'text-button')}</div></section><div class="calendar-week-context"><h3>Percurso liberado neste mês</h3>${monthWeeks.map(w => `<button data-week="${Number(w.number)}"><span>SEMANA ${Number(w.number)}</span><b>${esc(w.title)}</b><small>${date(w.start)} a ${date(w.end)}</small></button>`).join('') || '<p>Nenhuma semana liberada neste mês.</p>'}</div></div><section><div class="section-title agenda-results-title"><h2>${selectedDay ? date(selectedDay, { day:'numeric', month:'long' }) : esc(monthName)}</h2></div><div id="agenda-results">${agendaResults()}</div></section></div>` : `<section id="agenda-results" class="agenda-full-list">${agendaResults()}</section>`}
+      <aside class="notice"><b>Como ler esta agenda:</b> os eventos exibidos foram publicados para as mentoradas. Horários e links aparecem conforme as informações cadastradas pela equipe. Um registro passado não confirma a realização do encontro.</aside>`;
   },
   formularios() {
     const forms = (D.form_links || []).filter(f => f.audience === 'mentorada' && f.published === true).sort((a, b) => Number(a.number) - Number(b.number));
@@ -101,7 +113,21 @@ const views = {
 };
 const labels = () => ({ inicio:copy('mentoradas.menu.inicio','Visão geral'), percurso:copy('mentoradas.menu.percurso','Percurso das semanas'), mural:copy('mentoradas.menu.mural','Mural das pesquisadoras'), agenda:copy('mentoradas.menu.agenda','Agenda de encontros'), formularios:copy('mentoradas.menu.formularios','Formulários obrigatórios'), materiais:copy('mentoradas.menu.materiais','Materiais do programa'), diario:copy('mentoradas.menu.diario','Caderno de bordo') });
 const fold = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
-const eventList = () => (D.events || []).filter(e => (eventKind === 'all' || e.kind === eventKind) && fold(`${e.title} ${e.theme} ${e.speaker} ${e.kind}`).includes(fold(eventSearch)));
+const eventMatches = e => (eventKind === 'all' || e.kind === eventKind) && fold(`${e.title} ${e.theme || ''} ${e.speaker || ''} ${e.kind || ''}`).includes(fold(eventSearch).trim());
+function agendaEvents() {
+  return (D.events || []).filter(e => eventMatches(e) && (agendaView === 'calendar'
+    ? String(e.date || '').startsWith(month) && (!selectedDay || e.date === selectedDay)
+    : agendaRange === 'all' || agendaRange === 'upcoming' && e.date >= today() || agendaRange === 'past' && e.date < today()))
+    .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+}
+function eventCard(e) {
+  const past = e.date < today();
+  return `<article class="agenda-event"><div class="agenda-event-heading"><div class="date-tile"><strong>${date(e.date, { day:'2-digit' })}</strong><span>${date(e.date, { month:'short' })}</span></div><div><span class="eyebrow">${esc(e.kind || 'Encontro')} · ${date(e.date, { year:'numeric' })}</span><h3>${esc(e.title || 'Encontro')}</h3><p class="event-state">${past ? 'Data anterior · realização não confirmada' : 'Encontro previsto'}</p></div></div>${e.theme ? `<p><b>Tema:</b> ${esc(e.theme)}</p>` : ''}${e.description ? `<p>${esc(e.description)}</p>` : ''}<dl class="event-facts"><div><dt>Horário</dt><dd>${esc(e.time || 'A confirmar')}</dd></div>${e.speaker ? `<div><dt>Convidada</dt><dd>${esc(e.speaker)}</dd></div>` : ''}</dl><div class="buttons">${e.meeting_url ? link(e.meeting_url, 'Abrir encontro', 'button small') : '<span class="pill gray">Link a confirmar</span>'}${e.recording_url ? link(e.recording_url, 'Ver gravação', 'button small outline') : ''}</div></article>`;
+}
+function agendaResults() {
+  const events = agendaEvents();
+  return `<p class="results-count" role="status">${events.length} ${events.length === 1 ? 'encontro' : 'encontros'}</p>${events.map(eventCard).join('') || '<div class="empty"><h3>Nenhum encontro neste recorte</h3><p>Escolha outro mês ou ajuste os filtros para consultar a agenda.</p>' + button('agenda-reset', 'Limpar filtros', 'button small outline') + '</div>'}`;
+}
 function render() {
   page = location.hash.slice(1); if (!views[page]) page = 'inicio';
   $('#breadcrumb').textContent = labels()[page];
@@ -120,10 +146,17 @@ document.addEventListener('input', event => {
 });
 document.addEventListener('change', event => {
   if (event.target.id === 'event-kind') { eventKind = event.target.value; refreshSearch('event-kind'); }
+  if (event.target.id === 'agenda-month') { month = event.target.value; selectedDay = ''; render(); }
+  if (event.target.id === 'agenda-range') { agendaRange = event.target.value; render(); }
   if (event.target.id === 'diary-week') { selectedNoteWeek = event.target.value; render(); }
 });
 document.addEventListener('click', event => {
   if (event.target.closest('.close')) return $('#dialog').close();
+  const agendaViewButton = event.target.closest('[data-agenda-view]'); if (agendaViewButton) { agendaView = agendaViewButton.dataset.agendaView; selectedDay = ''; render(); return; }
+  const agendaKindButton = event.target.closest('[data-event-kind]'); if (agendaKindButton) { eventKind = agendaKindButton.dataset.eventKind; selectedDay = ''; render(); return; }
+  const agendaDateButton = event.target.closest('[data-date]'); if (agendaDateButton) { selectedDay = agendaDateButton.dataset.date; render(); return; }
+  const agendaAction = event.target.closest('[data-action="prev-month"],[data-action="next-month"],[data-action="agenda-today"],[data-action="clear-day"],[data-action="agenda-reset"]');
+  if (agendaAction) { if (agendaAction.dataset.action === 'agenda-today') { month = today().slice(0, 7); selectedDay = ''; } else if (agendaAction.dataset.action === 'clear-day') selectedDay = ''; else if (agendaAction.dataset.action === 'agenda-reset') { eventKind = 'all'; eventSearch = ''; agendaRange = 'all'; selectedDay = ''; } else { const [year, monthNo] = month.split('-').map(Number); const next = new Date(year, monthNo - 1 + (agendaAction.dataset.action === 'next-month' ? 1 : -1), 1); month = `${next.getFullYear()}-${String(next.getMonth()+1).padStart(2,'0')}`; selectedDay = ''; } render(); return; }
   const w = event.target.closest('[data-week]');
   if (w) { const selected = D.weeks.find(x => Number(x.number) === Number(w.dataset.week)); if (selected) { $('#dialog-content').innerHTML = detail(selected); $('#dialog').showModal(); } }
   if (event.target.closest('[data-action="classroom"]') && D?.classroom_url) window.open(url(D.classroom_url),'_blank','noopener');
