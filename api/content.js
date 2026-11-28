@@ -2,6 +2,11 @@ import { env, readData } from './_lib.js';
 
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => k in o).map(k => [k, o[k]]));
 const PROFILE_FIELDS = ['id', 'name', 'role', 'area', 'areas', 'bio', 'photo_url', 'photo_alt', 'sort_order'];
+const eventAudience = e => { const a = e?.audience || 'todas'; return a === 'programa' || a === 'participantes' ? 'todas' : a === 'mentoras' ? 'mentora' : a === 'mentoradas' ? 'mentorada' : a; };
+const visibleTo = (e, audience) => {
+  const scope = eventAudience(e);
+  return scope === 'todas' || scope === 'publico' || scope === audience;
+};
 const visibleProfiles = rows => (rows || [])
   .filter(p => p && p.public_authorized === true && p.visible === true)
   .map(p => pick(p, PROFILE_FIELDS))
@@ -16,7 +21,7 @@ export function forMentees(d) {
       ...pick(w, ['number', 'title', 'start', 'end', 'published', 'summary', 'concept', 'learn', 'steps', 'delivery', 'files', 'guide_refs', 'classroom_url', 'materials_url']),
       ...(w.publication ? { publication: pick(w.publication, ['title', 'activity', 'support']) } : {})
     })),
-    events: d.events.filter(e => e.kind !== 'Formulário').map(e => pick(e, ['id', 'date', 'title', 'kind', 'time', 'speaker', 'theme', 'meeting_url'])),
+    events: d.events.filter(e => e.kind !== 'Formulário' && visibleTo(e, 'mentorada')).map(e => pick(e, ['id', 'date', 'title', 'kind', 'time', 'speaker', 'theme', 'description', 'meeting_url', 'recording_url'])),
     forms: (d.form_links || []).filter(f => f.audience === 'mentorada' && f.published === true).map(f => ({ number: Number(f.number), date: f.release_date || null })),
     form_links: (d.form_links || []).filter(f => f.audience === 'mentorada' && f.published === true).map(f => pick(f, ['number', 'audience', 'release_date', 'url', 'published']))
   };
@@ -43,5 +48,6 @@ export default async function handler(req, res) {
   try { const v = await live(); if (v) data = { ...data, ...v }; } catch { data = { ...data, mentors: [], mentees: [] }; }
   if (area === 'mentorada') return res.status(200).json(forMentees(data));
   data.form_links = (data.form_links || []).filter(f => f.audience === 'mentora' && f.published === true).map(f => pick(f, ['number', 'audience', 'release_date', 'url', 'published']));
+  data.events = (data.events || []).filter(e => e.kind !== 'Formulário' && visibleTo(e, 'mentora'));
   return res.status(200).json(data);
 }

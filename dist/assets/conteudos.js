@@ -39,6 +39,11 @@
   };
   const safe = u => { try { const x = new URL(String(u || ''), location.href); return ['https:', 'mailto:'].includes(x.protocol) ? x.href : ''; } catch { return ''; } };
   const lista = (C, k) => Array.isArray(C[k]) ? C[k] : PADROES[k];
+  const daysUntil = iso => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ''))) return null;
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date());
+    return Math.floor((Date.parse(iso + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 86400000);
+  };
   const render = (C, L) => {
     document.querySelectorAll('[data-conteudo]').forEach(el => {
       const k = el.dataset.conteudo, itens = lista(C, k);
@@ -48,11 +53,23 @@
       if (k === 'timeline') el.innerHTML = `<ol class="linha-tempo">${itens.map(x => `<li><span class="lt-ano">${esc(x.year)}</span><div><b>${esc(x.title)}</b><p>${esc(x.text)}</p></div></li>`).join('')}</ol>`;
       if (k === 'noticias') el.innerHTML = `<div class="cartoes-conteudo">${itens.map(x => `<a class="cartao-conteudo" href="${esc(safe(x.url) || '#')}" target="_blank" rel="noopener noreferrer"><span class="conheca-tag">${esc(x.date)}</span><b>${esc(x.title)}</b><small>${esc(x.text)}</small><span class="conheca-seta" aria-hidden="true">↗</span></a>`).join('')}</div>`;
       if (k === 'trabalhos') el.innerHTML = `<div class="cartoes-conteudo">${itens.map(x => `<a class="cartao-conteudo c-trab" href="${esc(safe(x.url) || '#')}" target="_blank" rel="noopener noreferrer"><span class="conheca-tag">${esc(x.year)} · ${esc(x.area)}</span><b>${esc(x.title)}</b><small>${esc(x.text)}</small><span class="conheca-seta" aria-hidden="true">↗</span></a>`).join('')}</div>`;
+      if (k === 'edition2025') {
+        const x = itens[0] || {};
+        const metrics = [['Inscrições', x.applications], ['Participantes', x.participants], ['Participantes com publicação', x.published_participants]].filter(([, v]) => String(v ?? '').trim());
+        el.innerHTML = `<article class="edicao-publicacao bg-primary text-on-primary border-2 border-on-surface ink-shadow rounded-xl p-6 md:p-8 flex flex-col items-start gap-4"><span class="px-3 py-1 rounded-full bg-accent text-on-accent text-label-sm">${esc(x.publisher || 'Publicação da edição')}</span><h3 class="font-headline text-headline-md">${esc(x.title || '')}</h3><p class="text-primary-container max-w-prose">${esc(x.text || '')}</p>${metrics.length ? `<dl class="edicao-metricas">${metrics.map(([label,value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>` : ''}${safe(x.url) ? `<a href="${esc(safe(x.url))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 px-7 py-3 rounded-full border-2 border-on-surface ink-shadow-sm font-label text-label-lg bg-accent text-on-accent">Ler a publicação ↗</a>` : ''}</article>`;
+      }
+      if (k === 'science_stats') el.innerHTML = `<div class="science-metrics">${itens.map(x => `<article class="science-metric"><strong>${esc(x.value)}</strong><h3>${esc(x.title)}</h3><p>${esc(x.text)}</p><small>${esc(x.source)}</small>${safe(x.url) ? `<a class="sobre-link" href="${esc(safe(x.url))}" target="_blank" rel="noopener noreferrer">Consultar fonte ↗</a>` : ''}</article>`).join('')}</div><p class="science-context">Os indicadores usam bases e denominadores diferentes; servem como recortes complementares, não como comparação direta. O programa atua na formação inicial e no acesso de meninas à experiência de pesquisa.</p>`;
       if (k === 'depoimentos') el.innerHTML = `<div class="depoimentos">${itens.map(x => `<figure class="depoimento"><blockquote>“${esc(x.text)}”</blockquote><figcaption><b>${esc(x.name)}</b><span>${esc(x.role)}</span></figcaption></figure>`).join('')}</div>`;
       if (k === 'areas') el.innerHTML = `<div class="areas-clicaveis">${itens.map((x, i) => `<details class="area-det area-${(i % 5) + 1}"><summary>${esc(x.title)}</summary><p><b>Exemplo de pergunta:</b> ${esc(x.text)}</p></details>`).join('')}</div>`;
-      if (k === 'agenda') el.innerHTML = `<div class="agenda-publica">${itens.map((x, i) => `<article class="agenda-item"><div class="agenda-data"><b>${esc((x.date || '').slice(8, 10) || '--')}</b><span>${esc((x.date || '').slice(5, 7) || '')}</span></div><div><h3>${esc(x.title)}</h3><p>${esc(x.time)}${x.time && x.text ? ' · ' : ''}${esc(x.text)}</p><div class="agenda-acoes">${safe(x.url) ? `<a class="sobre-link" href="${esc(safe(x.url))}" target="_blank" rel="noopener noreferrer">Abrir ↗</a>` : ''}<button type="button" class="btn-ics" data-ics="${i}">Adicionar ao calendário</button></div></div></article>`).join('')}</div>`;
+      if (k === 'agenda') {
+        const futuros = itens.filter(x => daysUntil(x.date) !== null && daysUntil(x.date) >= 0);
+        if (!futuros.length) { bloco.hidden = true; return; }
+        el.innerHTML = `<div class="agenda-publica">${futuros.map((x, i) => { const dias = daysUntil(x.date); const data = new Date(x.date + 'T12:00:00Z').toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', timeZone: 'UTC' }); return `<article class="agenda-item"><div class="agenda-data"><b>${esc((x.date || '').slice(8, 10) || '--')}</b><span>${esc((x.date || '').slice(5, 7) || '')}</span></div><div class="agenda-item-conteudo"><span class="agenda-contagem">${dias === 0 ? 'É hoje' : dias === 1 ? 'Falta 1 dia' : `Faltam ${dias} dias`}</span><h3>${esc(x.title)}</h3><p class="agenda-data-legenda">${esc(data)}${x.time ? ' · ' + esc(x.time) : ''}</p><p>${esc(x.text)}</p><div class="agenda-acoes">${safe(x.url) ? `<a class="sobre-link" href="${esc(safe(x.url))}" target="_blank" rel="noopener noreferrer">Entrar na videochamada ↗</a>` : ''}<button type="button" class="btn-ics" data-ics="${i}">Adicionar ao calendário</button></div></div></article>`; }).join('')}</div>`;
+      }
     });
-    document.querySelectorAll('[data-ics]').forEach(b => b.onclick = () => ics(lista(C, 'agenda')[Number(b.dataset.ics)]));
+    const accessNote = document.querySelector('[data-access-note]');
+    if (accessNote) accessNote.textContent = C.access_note || 'Informações de acesso são enviadas às participantes pelos canais do programa.';
+    document.querySelectorAll('[data-ics]').forEach(b => b.onclick = () => ics(lista(C, 'agenda').filter(x => daysUntil(x.date) !== null && daysUntil(x.date) >= 0)[Number(b.dataset.ics)]));
     document.querySelectorAll('[data-link]').forEach(a => {
       const v = L[a.dataset.link]; if (!v) return;
       if (a.dataset.link === 'email') a.href = 'mailto:' + v.replace(/^mailto:/, '');
@@ -92,12 +109,14 @@
   // Acessibilidade: tamanho de fonte e contraste (preferência guardada neste navegador)
   const ajuste = document.createElement('div');
   ajuste.className = 'acess-painel';
-  ajuste.innerHTML = '<button type="button" class="acess-btn" aria-expanded="false" aria-label="Opções de acessibilidade">Aa</button><div class="acess-menu" hidden><button type="button" data-acess="fonte">Texto maior</button><button type="button" data-acess="contraste">Alto contraste</button><button type="button" data-acess="reset">Padrão</button></div>';
+  ajuste.innerHTML = '<button type="button" class="acess-btn" aria-expanded="false" aria-controls="ppe-acess-menu" aria-label="Opções de acessibilidade">Aa</button><div class="acess-menu" id="ppe-acess-menu" hidden><button type="button" data-acess="fonte">Texto maior</button><button type="button" data-acess="contraste">Alto contraste</button><button type="button" data-acess="reset">Padrão</button></div>';
   document.body.appendChild(ajuste);
   const estado = JSON.parse(localStorage.getItem('ppe-acess') || '{}');
   const aplica = () => { document.documentElement.classList.toggle('acess-fonte', !!estado.fonte); document.documentElement.classList.toggle('acess-contraste', !!estado.contraste); localStorage.setItem('ppe-acess', JSON.stringify(estado)); };
   aplica();
-  ajuste.querySelector('.acess-btn').onclick = () => { const m = ajuste.querySelector('.acess-menu'); m.hidden = !m.hidden; ajuste.querySelector('.acess-btn').setAttribute('aria-expanded', String(!m.hidden)); };
+  ajuste.querySelector('.acess-btn').onclick = () => { const m = ajuste.querySelector('.acess-menu'); m.hidden = !m.hidden; ajuste.querySelector('.acess-btn').setAttribute('aria-expanded', String(!m.hidden)); if (!m.hidden) m.querySelector('button')?.focus(); };
+  document.addEventListener('click', e => { if (!ajuste.contains(e.target)) { ajuste.querySelector('.acess-menu').hidden = true; ajuste.querySelector('.acess-btn').setAttribute('aria-expanded', 'false'); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !ajuste.querySelector('.acess-menu').hidden) { ajuste.querySelector('.acess-menu').hidden = true; ajuste.querySelector('.acess-btn').setAttribute('aria-expanded', 'false'); ajuste.querySelector('.acess-btn').focus(); } });
   ajuste.querySelectorAll('[data-acess]').forEach(b => b.onclick = () => { const k = b.dataset.acess; if (k === 'reset') { estado.fonte = false; estado.contraste = false; } else estado[k === 'fonte' ? 'fonte' : 'contraste'] = !estado[k === 'fonte' ? 'fonte' : 'contraste']; aplica(); });
 
   // Carregamento: sem banco, o site usa os padrões
@@ -105,6 +124,7 @@
     fetch('/api/site?slugs=conteudos,links', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).catch(() => ({}))
   ]).then(([dados]) => {
     const C = (dados.conteudos && typeof dados.conteudos === 'object') ? dados.conteudos : {};
+    C.agenda = Array.isArray(dados.public_events) ? dados.public_events : [];
     const L = (dados.links && typeof dados.links === 'object') ? dados.links : {};
     render(C, L);
   });

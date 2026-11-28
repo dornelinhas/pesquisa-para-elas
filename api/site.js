@@ -22,7 +22,17 @@ export default async function handler(req, res) {
     try {
       const r = await fetch(`${url}/rest/v1/ppe_site?select=slug,content&slug=in.(${slugs.join(',')})`, { headers: { apikey: key }, signal: AbortSignal.timeout(5000) });
       if (!r.ok) return res.status(200).json({});
-      return res.status(200).json(Object.fromEntries((await r.json()).map(x => [x.slug, x.content])));
+      const pages = Object.fromEntries((await r.json()).map(x => [x.slug, x.content]));
+      if (slugs.includes('conteudos')) {
+        try {
+          const er = await fetch(`${url}/rest/v1/ppe_events?select=id,event_date,content&visible=eq.true&order=event_date.asc`, { headers: { apikey: key }, signal: AbortSignal.timeout(5000) });
+          if (er.ok) pages.public_events = (await er.json()).filter(x => x.content?.audience === 'publico').map(x => ({
+            id: x.id, title: x.content?.title || 'Encontro', date: x.event_date || x.content?.date || '', time: x.content?.time || '',
+            text: x.content?.description || x.content?.theme || '', url: x.content?.meeting_url || '', kind: x.content?.kind || 'Evento aberto'
+          }));
+        } catch { pages.public_events = []; }
+      }
+      return res.status(200).json(pages);
     } catch { return res.status(200).json({}); }
   }
   if (!['PUT', 'DELETE'].includes(req.method)) return res.status(405).json({ error: 'Método não permitido.' });

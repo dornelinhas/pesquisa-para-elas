@@ -276,3 +276,24 @@ html.acess-fonte{font-size:118%}
 html.acess-contraste body{background:#fff!important;color:#000!important}
 html.acess-contraste a{color:#1a0080!important;text-decoration:underline!important}
 [data-bloco][hidden]{display:none!important}
+
+/* Layout editorial: dados, publicação e agenda com proporções responsivas */
+.acess-menu[hidden]{display:none!important}
+.science-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;width:100%}
+.science-metric{min-width:0;border:2px solid rgb(var(--on-surface,41 37 45));border-radius:1rem;background:#fff;padding:clamp(1rem,2vw,1.5rem);box-shadow:4px 4px 0 rgb(var(--on-surface,41 37 45));display:flex;flex-direction:column;gap:.7rem}
+.science-metric>strong{font-family:var(--font-headline,Georgia,serif);font-size:clamp(2.4rem,5vw,4rem);line-height:1;color:rgb(var(--primary,84 32 153))}
+.science-metric h3,.science-metric p{margin:0;overflow-wrap:anywhere}
+.science-metric p{line-height:1.6}
+.science-metric small{font-weight:700;color:rgb(var(--primary,84 32 153))}
+.science-context{max-width:72ch;line-height:1.65;margin:0}
+.edicao-publicacao{width:100%;max-width:62rem;margin-inline:auto}
+.edicao-metricas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;width:100%;margin:0}
+.edicao-metricas>div{min-width:0;border:1.5px solid currentColor;border-radius:.75rem;padding:.75rem;background:rgba(255,255,255,.12)}
+.edicao-metricas dt{font-size:.88rem;line-height:1.35}
+.edicao-metricas dd{font-weight:700;font-size:1.35rem;margin:.25rem 0 0;overflow-wrap:anywhere}
+#eventos-abertos .agenda-publica{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:1rem}
+.agenda-item-conteudo{min-width:0;display:flex;flex-direction:column;gap:.55rem}
+.agenda-item-conteudo h3,.agenda-item-conteudo p{margin:0;overflow-wrap:anywhere}
+.agenda-contagem{align-self:flex-start;border-radius:999px;padding:.25rem .7rem;background:#fff1bc;color:#2b2030;font-size:.88rem;font-weight:700}
+.agenda-data-legenda{font-weight:700}
+@media(max-width:700px){.science-metrics,.edicao-metricas{grid-template-columns:1fr}.science-metric{box-shadow:3px 3px 0 rgb(var(--on-surface,41 37 45))}.edicao-metricas>div{padding:.85rem}}

@@ -109,14 +109,15 @@ function field(name, value) {
 
 const CAMPOS = {
   semanas: ['title', 'summary', 'concept', 'steps', 'delivery', 'support', 'start', 'end', 'published', 'classroom_url', 'materials_url'],
-  agenda: ['title', 'kind', 'date', 'time', 'speaker', 'speaker_status', 'theme', 'description', 'meeting_url', 'accept_interest'],
+  agenda: ['title', 'kind', 'date', 'time', 'speaker', 'speaker_status', 'theme', 'description', 'audience', 'visible', 'meeting_url', 'accept_interest'],
   formularios: ['release_date', 'url', 'published']
 };
-const ROTULOS = Object.assign({}, NAMES, { kind: 'Tipo de encontro', description: 'Descrição', accept_interest: 'Aceitar propostas de mentoras neste encontro', speaker_status: 'Status da convidada', theme: 'Tema', time: 'Horário (ex.: 19h (Brasília))', date: 'Data', meeting_url: 'Link do encontro', classroom_url: 'Link do Classroom desta semana', materials_url: 'Link dos materiais desta semana', summary: 'Resumo', concept: 'Conceito', steps: 'Passos (um por linha)', delivery: 'Entrega', support: 'Como a mentora apoia', published: 'Publicada no painel', start: 'Início (AAAA-MM-DD)', end: 'Fim (AAAA-MM-DD)', release_date: 'Data prevista (só informativa)', url: 'Link oficial do formulário (forms.gle)' });
+const ROTULOS = Object.assign({}, NAMES, { kind: 'Tipo de encontro', description: 'Descrição', accept_interest: 'Aceitar propostas de mentoras neste encontro', speaker_status: 'Status da convidada', audience: 'Onde o evento aparece', visible: 'Publicado nos painéis', theme: 'Tema', time: 'Horário (ex.: 19h (Brasília))', date: 'Data', meeting_url: 'Link do encontro', classroom_url: 'Link do Classroom desta semana', materials_url: 'Link dos materiais desta semana', summary: 'Resumo', concept: 'Conceito', steps: 'Passos (um por linha)', delivery: 'Entrega', support: 'Como a mentora apoia', published: 'Publicada no painel', start: 'Início (AAAA-MM-DD)', end: 'Fim (AAAA-MM-DD)', release_date: 'Data prevista (só informativa)', url: 'Link oficial do formulário (forms.gle)' });
 function nice(name, value) {
   const label = esc(ROTULOS[name] || name);
-  const tipo = typeof value === 'boolean' ? 'bool' : Array.isArray(value) && value.every(x => typeof x === 'string') ? 'list' : value && typeof value === 'object' ? 'json' : typeof value === 'number' ? 'num' : /(^start$|^end$|release_date|^date$)/.test(name) ? 'date' : /url$/.test(name) ? 'url' : 'text';
+  const tipo = name === 'audience' ? 'audience' : typeof value === 'boolean' ? 'bool' : Array.isArray(value) && value.every(x => typeof x === 'string') ? 'list' : value && typeof value === 'object' ? 'json' : typeof value === 'number' ? 'num' : /(^start$|^end$|release_date|^date$)/.test(name) ? 'date' : /url$/.test(name) ? 'url' : 'text';
   if (tipo === 'json') return '';
+  if (tipo === 'audience') return `<label>${label}<select ${attr}><option value="todas"${value === 'todas' || !value ? ' selected' : ''}>Todas as participantes (privado)</option><option value="publico"${value === 'publico' ? ' selected' : ''}>Público geral</option><option value="mentora"${value === 'mentora' ? ' selected' : ''}>Somente mentoras</option><option value="mentorada"${value === 'mentorada' ? ' selected' : ''}>Somente mentoradas</option></select></label>`;
   const attr = `name="${esc(name)}" data-tipo="${tipo}"`;
   if (tipo === 'bool') return `<label class="check"><input type="checkbox" ${attr}${value ? ' checked' : ''}> ${label}</label>`;
   const text = tipo === 'list' ? value.join('\n') : value ?? '';
@@ -217,23 +218,24 @@ async function showData(tab) {
   const box = $('#dados'); box.innerHTML = '';
   const rows = await api(`/api/admin?tabela=${tab}`);
   if (tab === 'pessoas') return showPeople(rows);
+  if (tab === 'agenda') box.innerHTML = '<div class="people-intro"><h1>Agenda e eventos</h1><p>Defina o público de cada evento. Só eventos marcados como “Público geral” aparecem na página pública e podem exibir o link de acesso. Os demais ficam no painel de mentoras, de mentoradas ou nos dois painéis.</p><p class="people-note">Eventos antigos sem definição de público continuam nos painéis do programa e não são divulgados na página pública.</p></div>';
   if (tab === 'propostas') { box.innerHTML = rows.map(r => `<details><summary>${esc(r.name)} · ${esc(r.kind)} · ${esc(r.created_at?.slice(0, 10))}</summary><p>${esc(r.email)}</p><p>${esc(r.message)}</p></details>`).join('') || '<p>Nenhuma proposta.</p>'; return; }
-  if (tab === 'agenda') rows.push({ _novo: true, content: { id: 'evento-' + Date.now(), date: '', title: '', kind: 'Encontro', week: null, description: '', time: null, speaker: null, speaker_status: 'nao_se_aplica', theme: null, suggested_theme: null, meeting_url: null, recording_url: null, accept_interest: false } });
+  if (tab === 'agenda') rows.push({ _novo: true, content: { id: 'evento-' + Date.now(), date: '', title: '', kind: 'Encontro', week: null, description: '', time: null, speaker: null, speaker_status: 'nao_se_aplica', theme: null, suggested_theme: null, audience: 'todas', meeting_url: null, recording_url: null, accept_interest: false } });
   if (tab === 'formularios') rows.push({ _novo: true, number: 1, audience: 'mentorada', release_date: '', url: '', published: false });
   rows.forEach(row => {
     const flat = tab === 'formularios';
-    const data = flat ? Object.fromEntries(Object.entries(row).filter(([k]) => k !== '_novo')) : row.content;
+    const data = flat ? Object.fromEntries(Object.entries(row).filter(([k]) => k !== '_novo')) : { ...row.content, ...(tab === 'agenda' ? { id: row.content?.id || row.id, date: row.content?.date || row.event_date || '', visible: row.visible !== false } : {}) };
     const title = row._novo ? '+ Adicionar novo' : tab === 'semanas' ? `Semana ${data.number}: ${data.title}` : tab === 'agenda' ? `${data.title || 'Encontro sem título'}` : flat ? `Formulário ${data.number} · ${data.audience}` : `Configurações: ${row.id}`;
     const d = document.createElement('details');
-    const keys = CAMPOS[tab] ? CAMPOS[tab].filter(k => k in data || row._novo) : Object.keys(data).filter(k => !FIXED.includes(k));
+    const keys = CAMPOS[tab] ? CAMPOS[tab].filter(k => k in data || row._novo || (tab === 'agenda' && k === 'audience')) : Object.keys(data).filter(k => !FIXED.includes(k));
     const resumo = tab === 'agenda' && !row._novo ? `<span class="resumo-data">${esc(data.date || 'sem data')}</span>` : '';
-    d.innerHTML = `<summary><span>${resumo}${esc(title)}</span></summary><form><div class="campos">${keys.map(k => nice(k, data[k] ?? (k === 'published' || k === 'accept_interest' ? false : ''))).join('')}</div><div class="acoes"><button class="forte">Salvar</button>${['agenda', 'formularios'].includes(tab) && !row._novo ? '<button type="button" class="apagar">Excluir</button>' : ''}<span class="status" aria-live="polite"></span></div></form>`;
+    d.innerHTML = `<summary><span>${resumo}${esc(title)}</span></summary><form><div class="campos">${keys.map(k => nice(k, data[k] ?? (k === 'audience' ? 'todas' : k === 'published' || k === 'accept_interest' ? false : k === 'visible' ? true : ''))).join('')}</div><div class="acoes"><button class="forte">Salvar</button>${['agenda', 'formularios'].includes(tab) && !row._novo ? '<button type="button" class="apagar">Excluir</button>' : ''}<span class="status" aria-live="polite"></span></div></form>`;
     const build = () => {
       const next = { ...data };
       d.querySelectorAll('[name]').forEach(el => { next[el.name] = read(el); });
       if (flat) { next.number = Number(next.number); next.release_date = next.release_date || null; next.url = next.url || null; return next; }
       if (tab === 'semanas') return { number: row.number, content: next, visible: row.visible ?? true };
-      if (tab === 'agenda') return { id: next.id, event_date: next.date, content: next, visible: row.visible ?? true };
+      if (tab === 'agenda') { const { visible, ...content } = next; return { id: next.id, event_date: next.date, content, visible: visible !== false }; }
       return { id: row.id, content: next };
     };
     d.querySelector('form').onsubmit = e => { e.preventDefault(); run(async () => { await api(`/api/admin?tabela=${tab}`, 'PUT', { row: build() }); }, 'Salvo. O painel atualiza em instantes.'); };
@@ -321,8 +323,9 @@ const CONT_CAMPOS = {
   noticias: { t: 'Notícias sobre mulheres na ciência', item: 'Notícia', campos: [['title', 'Título'], ['date', 'Fonte e data'], ['text', 'Resumo', 1], ['url', 'Link (https://)']] },
   depoimentos: { t: 'Depoimentos', item: 'Depoimento', campos: [['name', 'Nome'], ['role', 'Função ou vínculo'], ['text', 'Depoimento', 1]] },
   trabalhos: { t: 'Trabalhos publicados', item: 'Trabalho', campos: [['title', 'Título'], ['year', 'Ano'], ['area', 'Área'], ['text', 'Resumo', 1], ['url', 'Link do trabalho (https://)']] },
-  agenda: { t: 'Agenda pública', item: 'Encontro', campos: [['title', 'Título'], ['date', 'Data (AAAA-MM-DD)'], ['time', 'Horário'], ['text', 'Descrição', 1], ['url', 'Link (opcional, https://)']] },
-  areas: { t: 'Áreas de pesquisa (com exemplo de pergunta)', item: 'Área', campos: [['title', 'Área'], ['text', 'Exemplo de pergunta', 1]] }
+  areas: { t: 'Áreas de pesquisa (com exemplo de pergunta)', item: 'Área', campos: [['title', 'Área'], ['text', 'Exemplo de pergunta', 1]] },
+  science_stats: { t: 'Dados atuais sobre mulheres na ciência', item: 'Indicador', campos: [['value', 'Percentual ou valor'], ['title', 'Título'], ['text', 'Contexto e relação com o programa', 1], ['source', 'Fonte e ano'], ['url', 'Link oficial (https://)']] },
+  edition2025: { t: 'Edição 2025 · publicação e indicadores', item: 'Informação da edição', campos: [['title', 'Título da publicação'], ['publisher', 'Editora'], ['text', 'Descrição', 1], ['url', 'Link da publicação (https://)'], ['applications', 'Número de inscrições (deixe em branco até confirmar)'], ['participants', 'Número de participantes (deixe em branco até confirmar)'], ['published_participants', 'Participantes com publicação (deixe em branco até confirmar)']] }
 };
 const LINK_CAMPOS = [['site', 'Endereço do site (ex.: pesquisaparaelas.org.br)'], ['email', 'E-mail de contato'], ['instagram', 'Link do Instagram'], ['mentoras_url', 'Endereço do painel das mentoras'], ['mentoradas_url', 'Endereço do painel das mentoradas']];
 const itemCont = (k, vals) => `<div class="cont-item" data-c="${k}"><div class="cont-cab"><b class="cont-tit">${esc(vals[CONT_CAMPOS[k].campos[0][0]] || 'Novo item')}</b><span class="cont-botoes"><button type="button" data-cacao="cima" aria-label="Mover para cima">↑</button><button type="button" data-cacao="baixo" aria-label="Mover para baixo">↓</button><button type="button" class="apagar" data-cacao="excluir">Excluir</button></span></div><div class="campos">${CONT_CAMPOS[k].campos.map(([c, rot, grande]) => grande ? `<label class="largo">${esc(rot)}<textarea rows="3" data-campo="${c}">${esc(vals[c] || '')}</textarea></label>` : `<label>${esc(rot)}<input type="text" data-campo="${c}" value="${esc(vals[c] || '')}"></label>`).join('')}</div></div>`;
@@ -330,12 +333,20 @@ async function showConteudos() {
   const box = $('#dados');
   const r = await api('/api/site?slugs=conteudos,links');
   const C = r.conteudos && typeof r.conteudos === 'object' ? r.conteudos : {};
+  if (!Array.isArray(C.science_stats)) C.science_stats = [
+    { value: '52%', title: 'Mulheres nos grupos de pesquisa', text: 'Proporção de mulheres entre pesquisadores vinculados a grupos registrados no Diretório dos Grupos de Pesquisa do CNPq, em 2023.', source: 'CNPq · DGP 2023', url: 'https://www.gov.br/cnpq/pt-br/assuntos/noticias/destaque-em-cti/levantamentos-mostram-ampliacao-e-diversificacao-de-temas-de-interesse-de-pesquisadores-no-brasil/' },
+    { value: '35,7%', title: 'Bolsas de produtividade em pesquisa', text: 'Proporção das bolsas de produtividade em pesquisa concedidas a mulheres em 2024. Este indicador mede bolsas, não a participação total na ciência.', source: 'RASEAM 2026 · dados de 2024', url: 'https://www.gov.br/mulheres/pt-br/central-de-conteudos/publicacoes-defeso/raseam-2026_versao_defeso_eleitoral.pdf/@@display-file/file' }
+  ];
+  if (!Array.isArray(C.edition2025)) C.edition2025 = [
+    { title: 'Meninas e Mulheres na Ciência: publicações Pesquisa para Elas 2025 – Volume 2', publisher: 'Wissen Editora', text: 'A publicação reúne trabalhos de estudantes do ensino médio e da graduação, desenvolvidos em colaboração com suas orientadoras.', url: 'https://www.bio10editora.com.br/bio10ed/catalog/book/210', applications: '', participants: '', published_participants: '' }
+  ];
   const L = r.links && typeof r.links === 'object' ? r.links : {};
   const blocos = Object.keys(CONT_CAMPOS).map(k => {
     const itens = Array.isArray(C[k]) ? C[k] : [];
     return `<details open data-bloco-admin="${k}"><summary>${esc(CONT_CAMPOS[k].t)} <small>${itens.length} ${itens.length === 1 ? 'item' : 'itens'}${itens.length ? '' : ' · oculto no site'}</small></summary><div class="cont-lista">${itens.map(v => itemCont(k, v)).join('')}</div><div class="acoes"><button type="button" data-cadd="${k}">+ Adicionar ${esc(CONT_CAMPOS[k].item.toLowerCase())}</button></div></details>`;
   }).join('');
-  box.innerHTML = `<div class="people-intro"><h1>Conteúdos do site</h1><p>Edite as seções que aparecem no site público. Use ↑ e ↓ para ordenar, Excluir para remover e "Salvar conteúdos" para publicar. Uma lista vazia some do site.</p><p class="people-note">Os padrões do site continuam valendo enquanto nenhum conteúdo for salvo para uma seção.</p></div>
+  box.innerHTML = `<div class="people-intro"><h1>Conteúdos do site</h1><p>Edite as seções que aparecem no site público. Use ↑ e ↓ para ordenar, Excluir para remover e "Salvar conteúdos" para publicar. Eventos são editados na aba Agenda, onde você define se são públicos ou restritos às participantes. Uma lista vazia some do site.</p><p class="people-note">Os padrões do site continuam valendo enquanto nenhum conteúdo for salvo para uma seção. Indicadores em branco ficam ocultos no site.</p></div>
+  <details open><summary>Mensagem sobre acesso às atividades</summary><label class="largo">Texto mostrado no card do Café com Pesquisa<textarea rows="3" data-acesso-conteudo>${esc(C.access_note || 'Informações de acesso são enviadas às participantes pelos canais do programa.')}</textarea></label></details>
   <details open><summary>Endereços e contatos <small>usados pelo rodapé e pelos botões</small></summary><div class="campos" id="links-form" style="padding-top:12px">${LINK_CAMPOS.map(([k, rot]) => `<label>${esc(rot)}<input type="text" data-link-campo="${k}" value="${esc(L[k] || '')}"></label>`).join('')}</div></details>
   ${blocos}
   <div class="barra-salvar"><button class="forte" id="cont-salvar" type="button">Salvar conteúdos</button><span class="status" id="cont-status" aria-live="polite"></span></div>`;
@@ -349,6 +360,7 @@ async function showConteudos() {
     for (const k of Object.keys(CONT_CAMPOS)) {
       out[k] = [...box.querySelectorAll(`.cont-item[data-c="${k}"]`)].map(el => Object.fromEntries([...el.querySelectorAll('[data-campo]')].map(x => [x.dataset.campo, x.value.trim()]))).filter(v => Object.values(v).some(x => x !== ''));
     }
+    out.access_note = box.querySelector('[data-acesso-conteudo]')?.value.trim() || '';
     return out;
   };
   box.onclick = e => {
