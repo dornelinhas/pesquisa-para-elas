@@ -20,7 +20,8 @@
       const dateLabel = date ? formatDate(date) : 'Data a definir';
       const countdown = gap === null ? '' : gap > 1 ? 'Faltam ' + gap + ' dias' : gap === 1 ? 'Falta 1 dia' : gap === 0 ? 'É hoje' : 'Evento realizado';
       const canJoin = gap !== null && gap >= 0 && safeUrl(e.url);
-      return '<article class="evento-card">' +
+      const color = ['amarelo', 'lavanda', 'menta', 'rosa', 'branco'].includes(e.color) ? e.color : '';
+      return '<article class="evento-card"' + (color ? ' data-color="' + color + '"' : '') + '> ' +
         (countdown ? '<span class="evento-contagem">' + esc(countdown) + '</span>' : '') +
         '<h2 class="font-headline text-headline-md">' + esc(e.title) + '</h2>' +
         '<p class="evento-data">' + esc(dateLabel) + (e.time ? ' · ' + esc(e.time) : '') + '</p>' +

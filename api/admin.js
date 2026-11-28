@@ -65,6 +65,8 @@ export default async function handler(req, res) {
     const audience = content.audience || 'todas';
     if (!['publico', 'todas', 'mentora', 'mentorada'].includes(audience)) return res.status(400).json({ error: 'Escolha onde o evento será divulgado.' });
     content.audience = audience;
+    const validCardColors = ['amarelo', 'lavanda', 'menta', 'rosa', 'branco'];
+    if (content.card_color && !validCardColors.includes(content.card_color)) return res.status(400).json({ error: 'Escolha uma cor disponível para o card.' });
     const eventDate = row.event_date == null || row.event_date === '' ? null : String(row.event_date);
     if (eventDate && !/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) return res.status(400).json({ error: 'Informe a data do evento no formato AAAA-MM-DD.' });
     const meetingUrl = String(content.meeting_url || '').trim();
