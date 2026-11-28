@@ -30,6 +30,7 @@ Tabelas:
 | ppe_weeks | Conteúdo e links de cada semana | Leitura das linhas visíveis |
 | ppe_events | Datas, tema, convidada, links e abertura para propostas | Leitura das linhas visíveis |
 | ppe_settings | Links gerais e informações do programa | Leitura do registro program |
+| ppe_profiles | Cards da equipe, mentoras e mentoradas | Leitura somente dos perfis autorizados e visíveis |
 | ppe_interests | Nome, e-mail e proposta de uma mentora | Inserção limitada; nenhuma leitura ou atualização |
 
 As tabelas usam RLS. Contribuições só entram com consentimento e status pending. Podem se referir a um evento futuro aberto ou a uma sugestão geral (event_id nulo). A restrição única de evento/e-mail evita cadastros repetidos. O formulário é uma manifestação não autenticada: o nome e o e-mail precisam ser verificados pela coordenação antes de confirmar uma convidada. As notificações são enviadas por uma automação do ChatGPT a cada hora, usando os conectores Supabase e Gmail. Isso depende de as conexões permanecerem ativas; não é um envio instantâneo pelo servidor Vercel.
@@ -112,3 +113,35 @@ Catálogo público: scripts/mentor_catalog.json, dist/data.json e ppe_settings.c
 - Banco: executar uma vez `supabase/site_admin.sql`. Passo a passo em `COMO-PUBLICAR.md`.
 - As políticas de leitura antigas das tabelas ppe_ não foram alteradas: quem tiver a chave publicável (que o site não envia ao navegador) ainda lê esses dados direto no Supabase.
 - `Painel_Mentoras_PREVIA.html` é uma prévia antiga e não é publicada.
+
+
+## Melhorias visuais e editoriais — branch de revisão (28/11/2026)
+
+- Prévia em branch separada: identidade ajustada à opção “Principal” recebida na folha de referências; os logos enviados do STEM para as Minas e do Pesquisa para Elas foram aplicados nos cabeçalhos.
+- Página inicial: caderno reorganizado para evitar cortes, cards coloridos, novidades com as publicações 2024 e 2025 e a matéria do blog publicada em 9/10/2025. A chamada de inscrições 2026 foi removida da lista de novidades, pois está encerrada.
+- Sobre: ilustração do caderno em layout responsivo, objetivos e áreas em cartões coloridos e indicação de um dado histórico do Ipea com contexto e link da fonte.
+- Pesquisa 2026: cartões do andamento com cores diferenciadas e simpósio indicado para fevereiro de 2027; dia e horário exatos permanecem pendentes de confirmação.
+- Publicações: 2024 ligada à página da Amplla Editora; a editora da publicação 2025 aparece como Wissen Editora (não “Wise”), conforme o catálogo oficial.
+- Contato para dúvidas e parcerias: o botão abre o aplicativo de e-mail endereçado a pesquisaparaelasoficial@gmail.com. A pessoa revisa e envia a mensagem manualmente.
+- A navegação e a estrutura atual dos painéis das mentoras foram preservadas. As novas mudanças de perfis e banco estão detalhadas na seção de atualização abaixo; a edição integral por blocos de todos os componentes dinâmicos ainda permanece para uma etapa posterior.
+- Pendências de conteúdo: nomes e cargos autorizados da equipe; data exata do simpósio final; links e materiais aprovados para as mentoradas; fotos, bios e autorizações de publicação das participantes, mentoras e equipe.
+
+
+## Atualização 28/11/2026 — perfis, painel das mentoradas e consentimento
+
+- Criada a tabela aditiva `public.ppe_profiles`; nenhuma tabela existente foi recriada e nenhum script `schema.sql` ou `seed.sql` foi reexecutado.
+- Os 30 perfis de mentoras que estavam no registro público do programa foram copiados para a nova tabela, preservando nome, área e mini bio. O campo antigo de mentoras foi removido do JSON público depois da cópia. Os dados continuam no novo registro, com autorização e visibilidade desativadas, até revisão individual no admin.
+- RLS permite leitura pública apenas quando `public_authorized = true` e `visible = true`. Inclusão, edição e exclusão são permitidas somente para a conta admin já definida no projeto. A API também exige sessão admin.
+- O admin agora tem a aba **Pessoas e murais**, com edição de nome, vínculo, área, mini bio, foto, descrição acessível, ordem, autorização, exibição, ocultação e exclusão confirmada. Upload usa o bucket público `site`; uma imagem só aparece após registro de autorização e ativação de exibição.
+- Equipe e mentoradas não receberam nomes, fotos ou bios inventados. Seus murais ficam como “Em breve” até a equipe incluir conteúdo autorizado.
+- A área das mentoradas aproveita o mesmo conjunto de semanas, eventos, materiais e links de formulários liberados pela API, com projeção sem as orientações exclusivas das mentoras. Acrescentei busca no percurso, filtros na agenda, caderno de bordo local no navegador e mural com dados autorizados. As anotações do caderno não são enviadas ao banco.
+- O menu público deixa `Pesquisa 2026` como edição corrente; o menu **Edições** contém apenas 2024 e 2025. O favicon e os cabeçalhos usam a identidade enviada pela coordenação.
+- Migração aplicada ao projeto conectado: `20261128053843_ppe_profiles_with_public_authorization`. Arquivo: `supabase/migrations/20261128053843_ppe_profiles_with_public_authorization.sql`.
+- Até marcar a autorização dos perfis existentes, o mural público não exibirá os 30 nomes. A equipe pode revisá-los e liberar cada perfil individualmente em `/admin`.
+
+### Conferência operacional
+
+- Tabela criada com 30 perfis migrados.
+- Nenhum perfil foi liberado ao público pela migração.
+- O registro legado `mentors` foi removido de `ppe_settings` depois de copiado; outros campos do programa foram preservados.
+- Acesso público à nova tabela é filtrado no banco por RLS; o endpoint da equipe não retorna campos além do perfil público.
