@@ -268,7 +268,8 @@ a.pub-card:hover,a.pub-card:focus-visible{transform:translate(-2px,-2px);box-sha
 .acess-painel{position:fixed;left:14px;bottom:14px;z-index:60}
 .acess-btn{width:48px;height:48px;border-radius:999px;border:2px solid rgb(var(--on-surface,41 37 45));background:rgb(var(--primary,84 32 153));color:#fff;font:inherit;font-weight:700;cursor:pointer;box-shadow:3px 3px 0 rgb(var(--on-surface,41 37 45))}
 .acess-btn:focus-visible,.acess-menu button:focus-visible{outline:3px solid rgb(var(--accent,244 197 66));outline-offset:2px}
-.acess-menu{position:absolute;left:0;bottom:58px;display:flex;flex-direction:column;gap:.4rem;padding:.6rem;border:2px solid rgb(var(--on-surface,41 37 45));border-radius:14px;background:#fff;min-width:170px;box-shadow:4px 4px 0 rgb(var(--on-surface,41 37 45))}
+.acess-menu{position:absolute;left:0;bottom:58px;flex-direction:column;gap:.4rem;padding:.6rem;border:2px solid rgb(var(--on-surface,41 37 45));border-radius:14px;background:#fff;min-width:170px;box-shadow:4px 4px 0 rgb(var(--on-surface,41 37 45))}
+.acess-menu:not([hidden]){display:flex}
 .acess-menu button{font:inherit;text-align:left;padding:.45rem .7rem;border:1.5px solid rgb(var(--on-surface,41 37 45));border-radius:10px;background:#fff;cursor:pointer}
 .acess-menu button:hover{background:#fff3c4}
 html.acess-fonte{font-size:118%}
