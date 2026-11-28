@@ -10,12 +10,16 @@
       { year: '2026', title: 'Edição 2026', text: 'Turma atual, em andamento.' }
     ],
     noticias: [
-      { title: 'Por que há poucas mulheres nas áreas STEM?', date: 'Artigo PROA, 2022', text: 'Por que meninas são afastadas das ciências e das exatas ao longo da escola, e o que pode mudar.', url: 'https://www.proa.org.br/por-que-ha-poucas-mulheres-nas-areas-stem/' },
-      { title: 'Relatório sobre mulheres em STEM na América Latina', date: 'UNESCO e British Council, 2021', text: 'Análise sobre a desigualdade de gênero em ciência, tecnologia, engenharia e matemática.', url: 'https://www.britishcouncil.org.br/mulheres-na-ciencia/relatorio-unesco-america-latina' },
-      { title: 'Estudantes relatam falta de representatividade feminina em exatas', date: 'Educa Mais Brasil, 2023', text: 'Pesquisa com estudantes sobre a percepção de representatividade e a dificuldade em matemática.', url: 'https://www.educamaisbrasil.com.br/educacao/noticias/estudantes-relatam-falta-de-representatividade-feminina-em-exatas-e-dificuldade-em-matematica' }
+      { title: 'Mulheres nos grupos de pesquisa do Brasil', date: 'CNPq · dados de 2023', text: 'O Diretório dos Grupos de Pesquisa registrou 52% de mulheres entre pesquisadores vinculados a grupos cadastrados.', url: 'https://www.gov.br/cnpq/pt-br/assuntos/noticias/destaque-em-cti/levantamentos-mostram-ampliacao-e-diversificacao-de-temas-de-interesse-de-pesquisadores-no-brasil/' },
+      { title: 'Participação de mulheres nas bolsas do CNPq', date: 'RASEAM 2026 · dados de 2024', text: 'As mulheres receberam 35,7% das bolsas de produtividade em pesquisa; o indicador se refere a essa modalidade específica.', url: 'https://www.gov.br/mulheres/pt-br/central-de-conteudos/publicacoes-defeso/raseam-2026_versao_defeso_eleitoral.pdf/@@display-file/file' }
     ],
-    agenda: [
-      { title: 'Café com Pesquisa', date: '2026-11-29', time: '19h (Brasília)', text: 'Bate-papo para as participantes do programa, com espaço para dúvidas.', url: '' }
+    agenda: [],
+    science_stats: [
+      { value: '52%', title: 'Mulheres nos grupos de pesquisa', text: 'Proporção de mulheres entre pesquisadores vinculados a grupos cadastrados no Diretório dos Grupos de Pesquisa do CNPq, em 2023.', source: 'CNPq · DGP 2023', url: 'https://www.gov.br/cnpq/pt-br/assuntos/noticias/destaque-em-cti/levantamentos-mostram-ampliacao-e-diversificacao-de-temas-de-interesse-de-pesquisadores-no-brasil/' },
+      { value: '35,7%', title: 'Bolsas de produtividade em pesquisa', text: 'Proporção das bolsas de produtividade em pesquisa concedidas a mulheres em 2024. O dado mede bolsas desta modalidade, não a participação total na ciência.', source: 'RASEAM 2026 · dados de 2024', url: 'https://www.gov.br/mulheres/pt-br/central-de-conteudos/publicacoes-defeso/raseam-2026_versao_defeso_eleitoral.pdf/@@display-file/file' }
+    ],
+    edition2025: [
+      { title: 'Meninas e Mulheres na Ciência: publicações Pesquisa para Elas 2025 – Volume 2', publisher: 'Wissen Editora', text: 'Publicação de trabalhos de estudantes do ensino médio e da graduação, desenvolvidos em colaboração com suas orientadoras.', url: 'https://www.bio10editora.com.br/bio10ed/catalog/book/210', applications: '', participants: '', published_participants: '' }
     ],
     areas: [
       { title: 'Tecnologia e Engenharias', text: 'Como um aplicativo poderia ajudar a organizar o trânsito da minha escola?' },
@@ -38,7 +42,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const safe = u => { try { const x = new URL(String(u || ''), location.href); return ['https:', 'mailto:'].includes(x.protocol) ? x.href : ''; } catch { return ''; } };
-  const lista = (C, k) => Array.isArray(C[k]) ? C[k] : PADROES[k];
+  const lista = (C, k) => Array.isArray(C[k]) ? C[k] : Array.isArray(PADROES[k]) ? PADROES[k] : [];
   const daysUntil = iso => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ''))) return null;
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date());
