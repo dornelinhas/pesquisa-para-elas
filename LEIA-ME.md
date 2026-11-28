@@ -164,3 +164,14 @@ Catálogo público: scripts/mentor_catalog.json, dist/data.json e ppe_settings.c
 - O Classroom das mentoradas usa a sala correta. O formulário 1 aparece como liberado, enquanto a data prevista e o botão de publicação são campos distintos no painel admin.
 - A migração aditiva `supabase/migrations/20261128_ppe_public_panels_and_form_publication.sql` adiciona o indicador `published` aos links, permite ausência de data prevista, autoriza leitura pública apenas dos formulários publicados, registra o Formulário 1 das mentoradas e atualiza o horário confirmado do Café com Pesquisa. Não recrie tabelas nem reaplique `schema.sql` ou `seed.sql`.
 - O painel admin continua protegido; nele, os perfis mantêm as verificações de autorização para publicar nome, bio e foto. A área de perfil agora mostra prévia de URL ou arquivo enviado e informa o resultado do salvamento.
+
+## Revisão 28/11/2026 — terceira rodada
+
+- Links confirmados pela coordenação: Classroom `https://classroom.google.com/c/ODg5NDc2MjI2NTMz?cjc=6hjgjen7` e Formulário 1 `https://forms.gle/U12xVoMArN36rUGD9`. Também em uso: grupo das mentoradas (WhatsApp) e guias beta (pasta do Drive), todos em `private/data.json` na chave `mentee_links`.
+- Painel das mentoradas: área "Acessos do programa" com cards (Classroom, grupo, guias beta, Formulário 1 quando publicado e calendário). Sem link preenchido, o card mostra "Em breve" e não fica clicável.
+- Admin: CSS reescrito; agenda e semanas com campos legíveis (campos JSON internos são preservados, não editados); foto com arrastar-e-soltar, prévia e texto alternativo no próprio campo. Corrigido erro de escopo que quebrava a prévia de foto e mensagem falsa de "Salvo" ao abrir abas.
+- Início: abas do caderno em 2×2 no celular; contagem regressiva do Café (29/11, 19h); busca nas perguntas frequentes (`assets/home.js`); cards de novidades compactos; seção "Manual das mentoras" como espaço reservado.
+- Sobre: reescrita em capítulos (por que existe, como a mentoria acompanha com etapas clicáveis, dados e referências do Ipea, objetivos, áreas). As âncoras levam às seções próprias de cada etapa.
+- Estatísticas do painel das mentoras e rolagem horizontal em 768 px corrigidas.
+- Importante: início, Sobre, cabeçalho e rodapé podem ser sobrepostos por conteúdo salvo em `ppe_site` pelo admin. Se a mudança não aparecer, use "Voltar ao original" na página correspondente.
+- Pendente: aplicar no Supabase as migrações de formulários e do Café, se ainda não estiverem aplicadas. Card "Fale com a equipe" existe apenas no conteúdo salvo do banco; remova-o pelo admin.

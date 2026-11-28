@@ -8,7 +8,7 @@ async function api(path, method = 'GET', body) {
   if (!r.ok) throw new Error(d.error || 'Não foi possível concluir.');
   return d;
 }
-const run = async (fn, ok) => { try { say('Aguarde…'); await fn(); say(ok || 'Salvo no banco. O site atualiza em instantes.'); } catch (e) { say(e.message); } };
+const run = async (fn, ok) => { try { say('Aguarde…'); await fn(); say(ok ?? 'Salvo no banco. O site atualiza em instantes.'); } catch (e) { say(e.message); } };
 
 /* ---------- editor visual ---------- */
 const frame = $('#quadro');
@@ -106,7 +106,27 @@ function field(name, value) {
   if (type === 'date' || type === 'url') return `<label>${label}<input type="${type}" ${attr} value="${esc(text)}"></label>`;
   return `<label>${label}<textarea ${attr} rows="${String(text).length > 90 || type !== 'text' ? 5 : 1}">${esc(text)}</textarea></label>`;
 }
-const read = el => { const t = el.dataset.tipo, v = el.value; if (t === 'bool') return v === 'true'; if (t === 'list') return v.split('\n').map(x => x.trim()).filter(Boolean); if (t === 'json') return JSON.parse(v); if (t === 'num') return Number(v); return v === '' ? null : v; };
+
+const CAMPOS = {
+  semanas: ['title', 'summary', 'concept', 'steps', 'delivery', 'support', 'start', 'end', 'published', 'classroom_url', 'materials_url'],
+  agenda: ['title', 'kind', 'date', 'time', 'speaker', 'speaker_status', 'theme', 'description', 'meeting_url', 'accept_interest'],
+  formularios: ['release_date', 'url', 'published']
+};
+const ROTULOS = Object.assign({}, NAMES, { kind: 'Tipo de encontro', description: 'Descrição', accept_interest: 'Aceitar propostas de mentoras neste encontro', speaker_status: 'Status da convidada', theme: 'Tema', time: 'Horário (ex.: 19h (Brasília))', date: 'Data', meeting_url: 'Link do encontro', classroom_url: 'Link do Classroom desta semana', materials_url: 'Link dos materiais desta semana', summary: 'Resumo', concept: 'Conceito', steps: 'Passos (um por linha)', delivery: 'Entrega', support: 'Como a mentora apoia', published: 'Publicada no painel', start: 'Início (AAAA-MM-DD)', end: 'Fim (AAAA-MM-DD)', release_date: 'Data prevista (só informativa)', url: 'Link oficial do formulário (forms.gle)' });
+function nice(name, value) {
+  const label = esc(ROTULOS[name] || name);
+  const tipo = typeof value === 'boolean' ? 'bool' : Array.isArray(value) && value.every(x => typeof x === 'string') ? 'list' : value && typeof value === 'object' ? 'json' : typeof value === 'number' ? 'num' : /(^start$|^end$|release_date|^date$)/.test(name) ? 'date' : /url$/.test(name) ? 'url' : 'text';
+  if (tipo === 'json') return '';
+  const attr = `name="${esc(name)}" data-tipo="${tipo}"`;
+  if (tipo === 'bool') return `<label class="check"><input type="checkbox" ${attr}${value ? ' checked' : ''}> ${label}</label>`;
+  const text = tipo === 'list' ? value.join('\n') : value ?? '';
+  if (tipo === 'date') return `<label>${label}<input type="date" ${attr} value="${esc(text)}"></label>`;
+  if (tipo === 'url') return `<label>${label}<input type="url" ${attr} value="${esc(text)}"></label>`;
+  if (tipo === 'num') return `<label>${label}<input type="number" ${attr} value="${esc(text)}"></label>`;
+  if (tipo === 'list' || String(text).length > 90 || name === 'description' || name === 'summary' || name === 'concept') return `<label class="largo">${label}<textarea ${attr} rows="${tipo === 'list' ? 5 : 4}">${esc(text)}</textarea></label>`;
+  return `<label>${label}<input type="text" ${attr} value="${esc(text)}"></label>`;
+}
+const read = el => { const t = el.dataset.tipo, v = el.value; if (t === 'bool') return el.type === 'checkbox' ? el.checked : v === 'true'; if (t === 'list') return v.split('\n').map(x => x.trim()).filter(Boolean); if (t === 'json') return JSON.parse(v); if (t === 'num') return Number(v); return v === '' ? null : v; };
 
 function profileCard(row, open = false) {
   const val = (key, fallback = '') => row[key] ?? fallback;
@@ -122,9 +142,7 @@ function profileCard(row, open = false) {
         <label>Área ou tema<input name="area" maxlength="200" value="${esc(val('area'))}" placeholder="Ex.: Ciências biológicas"></label>
         <label class="wide">Áreas adicionais<textarea name="areas" rows="2" placeholder="Separe por vírgulas">${esc(areas)}</textarea></label>
         <label class="wide">Mini bio<textarea name="bio" maxlength="2000" rows="4" placeholder="Apresente a pessoa em poucas linhas">${esc(val('bio'))}</textarea></label>
-        <label class="wide">URL da imagem<input name="photo_url" type="url" maxlength="1000" value="${esc(val('photo_url'))}" placeholder="Cole um endereço https:// ou use o envio de foto"></label><div class="profile-image-preview wide" data-profile-preview aria-live="polite">${String(val('photo_url')||'').startsWith('https://') ? `<img src="${esc(val('photo_url'))}" alt="" loading="lazy">` : '<span>A prévia da imagem aparece aqui.</span>'}</div>
-        <label class="wide">Descrição da foto (texto alternativo)<input name="photo_alt" maxlength="240" value="${esc(val('photo_alt'))}" placeholder="Descreva a imagem para leitores de tela"></label>
-        <label class="upload">Enviar foto<input type="file" accept="image/png,image/jpeg,image/webp" data-profile-photo></label>
+        <div class="foto-bloco wide"><div class="profile-image-preview" data-profile-preview aria-live="polite">${String(val('photo_url')||'').startsWith('https://') ? `<img src="${esc(val('photo_url'))}" alt="" loading="lazy">` : '<span>A prévia da foto aparece aqui.</span>'}</div><div><label class="dropzone" data-dropzone tabindex="0"><strong>Enviar foto</strong><small>Arraste uma imagem para cá ou clique para escolher (PNG, JPG ou WEBP)</small><input type="file" accept="image/png,image/jpeg,image/webp" data-profile-photo></label><label>Descrição da foto (texto alternativo)<input name="photo_alt" maxlength="240" value="${esc(val('photo_alt'))}" placeholder="Descreva a imagem para leitores de tela"></label><label>Ou cole um endereço de imagem (https://)<input name="photo_url" type="url" maxlength="1000" value="${esc(val('photo_url'))}" placeholder="https://..."></label></div></div>
         <label>Ordem no mural<input name="sort_order" type="number" min="0" step="1" value="${esc(val('sort_order', 0))}"></label>
       </div>
       <div class="person-flags">
@@ -171,13 +189,15 @@ function bindProfileCards() {
       run(async () => { await api('/api/admin?tabela=pessoas', 'DELETE', { row: { id: form.dataset.id } }); await showPeople(await api('/api/admin?tabela=pessoas')); }, 'Perfil excluído.');
     });
     const preview = form.querySelector('[data-profile-preview]');
-    const updatePreview = () => { const value = field('photo_url').value.trim(); preview.innerHTML = value.startsWith('https://') ? `<img src="${esc(value)}" alt="" loading="lazy">` : '<span>A prévia da imagem aparece aqui.</span>'; };
-    field('photo_url').addEventListener('input', updatePreview);
+    const updatePreview = () => { const value = form.querySelector('[name="photo_url"]').value.trim(); preview.innerHTML = value.startsWith('https://') ? `<img src="${esc(value)}" alt="" loading="lazy">` : '<span>A prévia da imagem aparece aqui.</span>'; };
+    form.querySelector('[name="photo_url"]').addEventListener('input', updatePreview);
+    const drop = form.querySelector('[data-dropzone]');
+    if (drop) { ['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('sobre'); })); ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('sobre'); })); drop.addEventListener('drop', e => { const input = drop.querySelector('input'); if (e.dataTransfer.files[0]) { input.files = e.dataTransfer.files; input.dispatchEvent(new Event('change')); } }); }
     form.querySelector('[data-profile-photo]')?.addEventListener('change', event => run(async () => {
       const file = event.target.files[0];
       if (!file) return;
       const alt = form.querySelector('[name="photo_alt"]');
-      if (!alt.value.trim()) alt.value = prompt('Descreva a foto (texto alternativo):', '') || '';
+      if (!alt.value.trim()) return say('Escreva a descrição da foto antes de enviar a imagem.');
       const { url } = await api('/api/admin?acao=foto', 'POST', { data: await shrink(file) });
       form.querySelector('[name="photo_url"]').value = url;
       updatePreview();
@@ -203,9 +223,11 @@ async function showData(tab) {
   rows.forEach(row => {
     const flat = tab === 'formularios';
     const data = flat ? Object.fromEntries(Object.entries(row).filter(([k]) => k !== '_novo')) : row.content;
-    const title = row._novo ? '+ Adicionar novo' : tab === 'semanas' ? `Semana ${data.number}: ${data.title}` : tab === 'agenda' ? `${data.date} · ${data.title}` : flat ? `Formulário ${data.number} · ${data.audience}` : `Configurações: ${row.id}`;
+    const title = row._novo ? '+ Adicionar novo' : tab === 'semanas' ? `Semana ${data.number}: ${data.title}` : tab === 'agenda' ? `${data.title || 'Encontro sem título'}` : flat ? `Formulário ${data.number} · ${data.audience}` : `Configurações: ${row.id}`;
     const d = document.createElement('details');
-    d.innerHTML = `<summary>${esc(title)}</summary><form>${Object.entries(data).filter(([k]) => flat ? (row._novo || !['number', 'audience'].includes(k)) : !FIXED.includes(k)).map(([k, v]) => field(k, v)).join('')}<button class="forte">Salvar</button> ${['agenda', 'formularios'].includes(tab) && !row._novo ? '<button type="button" class="apagar">Excluir</button>' : ''}</form>`;
+    const keys = CAMPOS[tab] ? CAMPOS[tab].filter(k => k in data || row._novo) : Object.keys(data).filter(k => !FIXED.includes(k));
+    const resumo = tab === 'agenda' && !row._novo ? `<span class="resumo-data">${esc(data.date || 'sem data')}</span>` : '';
+    d.innerHTML = `<summary><span>${resumo}${esc(title)}</span></summary><form><div class="campos">${keys.map(k => nice(k, data[k] ?? (k === 'published' || k === 'accept_interest' ? false : ''))).join('')}</div><div class="acoes"><button class="forte">Salvar</button>${['agenda', 'formularios'].includes(tab) && !row._novo ? '<button type="button" class="apagar">Excluir</button>' : ''}<span class="status" aria-live="polite"></span></div></form>`;
     const build = () => {
       const next = { ...data };
       d.querySelectorAll('[name]').forEach(el => { next[el.name] = read(el); });
@@ -223,7 +245,7 @@ document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => {
   const tab = b.dataset.aba;
   document.querySelectorAll('[data-aba]').forEach(x => x.classList.toggle('ativa', x === b));
   $('#site').hidden = tab !== 'site'; $('#dados').hidden = tab === 'site';
-  say(''); if (tab === 'pessoas') run(async () => showPeople(await api('/api/admin?tabela=pessoas'))); else if (tab !== 'site') run(() => showData(tab));
+  say(''); if (tab === 'pessoas') run(async () => showPeople(await api('/api/admin?tabela=pessoas')), ''); else if (tab !== 'site') run(() => showData(tab), '');
 });
 (async () => {
   const { role } = await api('/api/session');

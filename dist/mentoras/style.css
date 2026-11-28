@@ -69,3 +69,11 @@
 .sidebar{width:282px}.workspace{margin-left:282px}.sidebar nav a{min-height:48px;gap:12px;word-break:normal;overflow-wrap:normal}.sidebar nav a>span.material-symbols-outlined{width:24px;min-width:24px;flex:0 0 24px;font-size:21px;line-height:1}.sidebar nav a>span:not(.material-symbols-outlined){min-width:0;text-wrap:pretty}.load-error{padding:28px;border-color:#d9c4eb;background:linear-gradient(135deg,#fff,#f4edfb)}.load-error .button{margin-top:8px}
 @media(max-width:1150px){.sidebar{width:246px;padding:28px 20px}.workspace{margin-left:246px}}
 @media(max-width:760px){.sidebar{width:auto}.workspace{margin-left:0}}
+
+/* Revisão 28/11/2026: ícones do menu alinhados ao painel das mentoradas */
+.sidebar nav a{display:flex;align-items:center;gap:12px}
+.sidebar nav a>span.material-symbols-outlined{width:24px;min-width:24px;flex:0 0 24px;font-size:21px;line-height:1;text-align:center}
+.sidebar nav a>span:not(.material-symbols-outlined){white-space:nowrap}
+
+/* Revisão final: estatísticas que quebram em telas médias */
+.stats{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}

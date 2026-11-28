@@ -10,18 +10,14 @@ const visibleProfiles = rows => (rows || [])
 // Mentoradas recebem somente os campos abaixo (nada das orientações das mentoras).
 export function forMentees(d) {
   return {
-    ...pick(d, ['updated', 'program', 'classroom_url', 'calendar_url', 'guide_catalog']),
+    ...pick(d, ['updated', 'program', 'classroom_url', 'calendar_url', 'guide_catalog', 'mentee_links']),
     mentees: visibleProfiles(d.mentees),
     weeks: d.weeks.map(w => ({
       ...pick(w, ['number', 'title', 'start', 'end', 'published', 'summary', 'concept', 'learn', 'steps', 'delivery', 'files', 'guide_refs', 'classroom_url', 'materials_url']),
       ...(w.publication ? { publication: pick(w.publication, ['title', 'activity', 'support']) } : {})
     })),
     events: d.events.filter(e => e.kind !== 'Formulário').map(e => pick(e, ['id', 'date', 'title', 'kind', 'time', 'speaker', 'theme', 'meeting_url'])),
-    forms: [...new Map([
-      ...(d.forms || []).map(f => [Number(f.number), pick(f, ['number', 'date'])]),
-      ...(d.form_links || []).filter(f => f.audience === 'mentorada' && f.published === true)
-        .map(f => [Number(f.number), { number: Number(f.number), date: f.release_date || null }])
-    ]).values()],
+    forms: (d.form_links || []).filter(f => f.audience === 'mentorada' && f.published === true).map(f => ({ number: Number(f.number), date: f.release_date || null })),
     form_links: (d.form_links || []).filter(f => f.audience === 'mentorada' && f.published === true).map(f => pick(f, ['number', 'audience', 'release_date', 'url', 'published']))
   };
 }
