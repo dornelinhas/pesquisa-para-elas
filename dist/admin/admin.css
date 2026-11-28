@@ -52,3 +52,5 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
  .person-fields .wide{grid-column:auto}
  .person-card>summary{align-items:flex-start;flex-direction:column}
 }
+
+.profile-image-preview{min-height:140px;border:1px dashed #bba9cb;border-radius:12px;background:#f7f5f0;display:grid;place-items:center;overflow:hidden;color:#655e6c}.profile-image-preview img{width:min(100%,360px);height:210px;object-fit:cover}.profile-image-preview span{padding:1rem;text-align:center}

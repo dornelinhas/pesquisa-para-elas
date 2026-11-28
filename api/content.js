@@ -1,4 +1,4 @@
-import { env, session, protectionOn, readData } from './_lib.js';
+import { env, readData } from './_lib.js';
 
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => k in o).map(k => [k, o[k]]));
 const PROFILE_FIELDS = ['id', 'name', 'role', 'area', 'areas', 'bio', 'photo_url', 'photo_alt', 'sort_order'];
@@ -17,17 +17,21 @@ export function forMentees(d) {
       ...(w.publication ? { publication: pick(w.publication, ['title', 'activity', 'support']) } : {})
     })),
     events: d.events.filter(e => e.kind !== 'Formulário').map(e => pick(e, ['id', 'date', 'title', 'kind', 'time', 'speaker', 'theme', 'meeting_url'])),
-    forms: (d.forms || []).map(f => pick(f, ['number', 'date'])),
-    form_links: (d.form_links || []).filter(f => f.audience === 'mentorada')
+    forms: [...new Map([
+      ...(d.forms || []).map(f => [Number(f.number), pick(f, ['number', 'date'])]),
+      ...(d.form_links || []).filter(f => f.audience === 'mentorada' && f.published === true)
+        .map(f => [Number(f.number), { number: Number(f.number), date: f.release_date || null }])
+    ]).values()],
+    form_links: (d.form_links || []).filter(f => f.audience === 'mentorada' && f.published === true).map(f => pick(f, ['number', 'audience', 'release_date', 'url', 'published']))
   };
 }
 
-async function live(token) {
+async function live() {
   const { url, key } = env();
   if (!url || !key) return null;
-  const headers = { apikey: key, ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+  const headers = { apikey: key };
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date());
-  const paths = ['ppe_weeks?select=content&visible=eq.true&order=number', 'ppe_events?select=content&visible=eq.true&order=event_date', 'ppe_settings?select=content&id=eq.program', `ppe_form_links?select=number,audience,release_date,url&release_date=lte.${today}&order=number`, 'ppe_profiles?select=id,audience,name,role,area,areas,bio,photo_url,photo_alt,sort_order,public_authorized,visible&public_authorized=eq.true&visible=eq.true&order=sort_order.asc,name.asc'];
+  const paths = ['ppe_weeks?select=content&visible=eq.true&order=number', 'ppe_events?select=content&visible=eq.true&order=event_date', 'ppe_settings?select=content&id=eq.program', `ppe_form_links?select=number,audience,release_date,url,published&published=eq.true&order=number`, 'ppe_profiles?select=id,audience,name,role,area,areas,bio,photo_url,photo_alt,sort_order,public_authorized,visible&public_authorized=eq.true&visible=eq.true&order=sort_order.asc,name.asc'];
   const replies = await Promise.all(paths.map(p => fetch(`${url}/rest/v1/${p}`, { headers, signal: AbortSignal.timeout(7000) })));
   if (replies.some(r => !r.ok)) throw Error('read failed');
   const [weeks, events, settings, form_links, profiles] = await Promise.all(replies.map(r => r.json()));
@@ -39,11 +43,9 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return res.status(405).json({ error: 'Método não permitido.' }); }
   const area = req.query?.area === 'mentorada' ? 'mentorada' : 'mentora';
-  const s = await session(req, res);
-  if (protectionOn() && !(s && (s.role === 'admin' || s.role === area))) return res.status(401).json({ error: 'Faça login para ver este conteúdo.' });
   let data = { ...readData(), mentors: [], mentees: [] };
-  try { const v = await live(s?.token); if (v) data = { ...data, ...v }; } catch { data = { ...data, mentors: [], mentees: [] }; }
+  try { const v = await live(); if (v) data = { ...data, ...v }; } catch { data = { ...data, mentors: [], mentees: [] }; }
   if (area === 'mentorada') return res.status(200).json(forMentees(data));
-  data.form_links = (data.form_links || []).filter(f => f.audience === 'mentora');
+  data.form_links = (data.form_links || []).filter(f => f.audience === 'mentora' && f.published === true).map(f => pick(f, ['number', 'audience', 'release_date', 'url', 'published']));
   return res.status(200).json(data);
 }

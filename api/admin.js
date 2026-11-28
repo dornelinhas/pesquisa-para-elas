@@ -35,6 +35,15 @@ export default async function handler(req, res) {
   if (cfg.readOnly) return res.status(405).json({ error: 'Somente leitura.' });
   let row = req.body?.row;
   if (!row || cfg.id.some(k => row[k] === undefined || row[k] === '')) return res.status(400).json({ error: 'Faltam campos.' });
+  if (cfg.t === 'ppe_form_links') {
+    if (!Number.isInteger(Number(row.number)) || Number(row.number) < 1 || Number(row.number) > 6 || !['mentora', 'mentorada'].includes(row.audience)) return res.status(400).json({ error: 'Confira o número e o público do formulário.' });
+    const formUrl = String(row.url || '').trim();
+    if (row.published === true && !formUrl) return res.status(400).json({ error: 'Informe o link antes de publicar o formulário.' });
+    if (formUrl && !/^https:\/\/(forms\.gle|docs\.google\.com\/forms\.d)\//.test(formUrl)) return res.status(400).json({ error: 'Use um link oficial do Google Forms.' });
+    const releaseDate = row.release_date == null || row.release_date === '' ? null : String(row.release_date);
+    if (releaseDate && !/^\d{4}-\d{2}-\d{2}$/.test(releaseDate)) return res.status(400).json({ error: 'Informe a data prevista no formato AAAA-MM-DD.' });
+    row = { number: Number(row.number), audience: row.audience, release_date: releaseDate, url: formUrl || null, published: row.published === true };
+  }
   if (cfg.t === 'ppe_profiles') {
     if (!['equipe','mentora','mentorada'].includes(row.audience) || typeof row.name !== 'string' || row.name.trim().length < 2 || row.name.trim().length > 120) return res.status(400).json({ error: 'Informe a categoria e o nome do perfil.' });
     if (typeof row.public_authorized !== 'boolean' || typeof row.visible !== 'boolean' || (row.visible && !row.public_authorized)) return res.status(400).json({ error: 'Registre a autorização antes de mostrar o perfil.' });

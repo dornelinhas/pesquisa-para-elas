@@ -66,3 +66,10 @@
 @media(prefers-reduced-motion:reduce){.progress-track span,.quick-link{transition:none}}
 
 .resource-hub{padding:1.25rem;margin:1rem 0}.resource-links{display:flex;flex-wrap:wrap;gap:.65rem}.resource-pending{padding:.65rem .9rem;border:1px dashed var(--line);border-radius:999px;color:var(--muted)}
+
+/* Menu lateral legível e área de links com proporções equilibradas */
+.sidebar{width:282px}.workspace{margin-left:282px}.sidebar nav a{min-height:48px;gap:12px;word-break:normal;overflow-wrap:normal}.sidebar nav a>span.material-symbols-outlined{width:24px;min-width:24px;flex:0 0 24px;font-size:21px;line-height:1}.sidebar nav a>span:not(.material-symbols-outlined){min-width:0;text-wrap:pretty}.load-error{padding:28px;border-color:#d9c4eb;background:linear-gradient(135deg,#fff,#f4edfb)}.load-error .button{margin-top:8px}
+@media(max-width:1150px){.sidebar{width:246px;padding:28px 20px}.workspace{margin-left:246px}}
+@media(max-width:760px){.sidebar{width:auto}.workspace{margin-left:0}}
+
+.resource-hub{padding:clamp(1rem,2.4vw,1.5rem)}.resource-hub .section-title{margin-bottom:1rem}.resource-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:.75rem}.resource-links .button{min-width:0;min-height:48px;justify-content:center;text-align:center;line-height:1.35}.form-card .topline strong{max-width:55%;text-align:right;font-size:.8rem;line-height:1.35}.form-card h2{margin-top:.85rem}@media(max-width:760px){.resource-links{grid-template-columns:1fr}.form-card .topline{gap:10px}.form-card .topline strong{max-width:58%}}
