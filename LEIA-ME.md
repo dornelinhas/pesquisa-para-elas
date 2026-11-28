@@ -145,3 +145,12 @@ Catálogo público: scripts/mentor_catalog.json, dist/data.json e ppe_settings.c
 - Nenhum perfil foi liberado ao público pela migração.
 - O registro legado `mentors` foi removido de `ppe_settings` depois de copiado; outros campos do programa foram preservados.
 - Acesso público à nova tabela é filtrado no banco por RLS; o endpoint da equipe não retorna campos além do perfil público.
+
+
+## Revisão de navegação e área das mentoradas — 28/11/2026
+
+- O cabeçalho passou a exibir somente a logo do Pesquisa para Elas; a marca STEM para as Minas permanece no rodapé.
+- Novidades antigas e links do blog foram retirados da página inicial; a seção agora destaca o Café com Pesquisa de 29/11/2026 às 19h e direciona às edições publicadas. Os cards foram compactados.
+- O card “Fale com a equipe” foi removido; o botão de mensagem e a seção de próxima chamada permanecem.
+- A página Sobre deixou os passos mais evidentes como links e removeu a ilustração de livro desconectada da narrativa.
+- A área das mentoradas ganhou atalhos para grupo, guias, materiais e primeiro formulário usando os links fornecidos. O endereço de Classroom informado é uma pasta do Drive, por isso está identificado como acesso a materiais. O calendário fica pendente de um link próprio, se ainda não estiver configurado no conteúdo do programa.
