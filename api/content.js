@@ -1,15 +1,43 @@
-export default async function handler(req,res){
- if(req.method!=='GET'){res.setHeader('Allow','GET');return res.status(405).json({error:'Método não permitido.'})}
- const url=process.env.SUPABASE_URL,key=process.env.SUPABASE_PUBLISHABLE_KEY;
- if(!url||!key)return res.status(503).json({error:'Conteúdo ao vivo ainda não configurado.'});
- try{
-  const headers={apikey:key};
-  const paths=['ppe_weeks?select=content&order=number','ppe_events?select=content&order=event_date','ppe_settings?select=content&id=eq.program','ppe_form_links?select=number,audience,release_date,url&order=number'];
-  const replies=await Promise.all(paths.map(p=>fetch(`${url}/rest/v1/${p}`,{headers,signal:AbortSignal.timeout(7000)})));
-  if(replies.some(r=>!r.ok))throw Error('read failed');
-  const [weeks,events,settings,form_links]=await Promise.all(replies.map(r=>r.json()));
-  if(weeks.length!==15)throw Error('incomplete curriculum');
-  res.setHeader('Cache-Control','public, s-maxage=60, stale-while-revalidate=120');
-  return res.status(200).json({...settings[0]?.content,weeks:weeks.map(x=>x.content),events:events.map(x=>x.content),form_links,accepts_interests:true});
- }catch{return res.status(503).json({error:'A atualização não pôde ser consultada. Use o conteúdo de referência.'})}
+import { env, session, protectionOn, readData } from './_lib.js';
+
+const pick = (o, keys) => Object.fromEntries(keys.filter(k => k in o).map(k => [k, o[k]]));
+
+// Mentoradas recebem somente os campos abaixo (nada das orientações das mentoras).
+export function forMentees(d) {
+  return {
+    ...pick(d, ['updated', 'program', 'classroom_url', 'calendar_url', 'guide_catalog']),
+    weeks: d.weeks.map(w => ({
+      ...pick(w, ['number', 'title', 'start', 'end', 'published', 'summary', 'concept', 'learn', 'steps', 'delivery', 'files', 'guide_refs', 'classroom_url', 'materials_url']),
+      ...(w.publication ? { publication: pick(w.publication, ['title', 'activity', 'support']) } : {})
+    })),
+    events: d.events.filter(e => e.kind !== 'Formulário').map(e => pick(e, ['id', 'date', 'title', 'kind', 'time', 'speaker', 'theme', 'meeting_url'])),
+    forms: (d.forms || []).map(f => pick(f, ['number', 'date'])),
+    form_links: (d.form_links || []).filter(f => f.audience === 'mentorada')
+  };
+}
+
+async function live(token) {
+  const { url, key } = env();
+  if (!url || !key) return null;
+  const headers = { apikey: key, ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date());
+  const paths = ['ppe_weeks?select=content&visible=eq.true&order=number', 'ppe_events?select=content&visible=eq.true&order=event_date', 'ppe_settings?select=content&id=eq.program', `ppe_form_links?select=number,audience,release_date,url&release_date=lte.${today}&order=number`];
+  const replies = await Promise.all(paths.map(p => fetch(`${url}/rest/v1/${p}`, { headers, signal: AbortSignal.timeout(7000) })));
+  if (replies.some(r => !r.ok)) throw Error('read failed');
+  const [weeks, events, settings, form_links] = await Promise.all(replies.map(r => r.json()));
+  if (weeks.length !== 15) throw Error('incomplete curriculum');
+  return { ...settings[0]?.content, weeks: weeks.map(x => x.content), events: events.map(x => x.content), form_links, accepts_interests: true };
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'private, no-store');
+  if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return res.status(405).json({ error: 'Método não permitido.' }); }
+  const area = req.query?.area === 'mentorada' ? 'mentorada' : 'mentora';
+  const s = await session(req, res);
+  if (protectionOn() && !(s && (s.role === 'admin' || s.role === area))) return res.status(401).json({ error: 'Faça login para ver este conteúdo.' });
+  let data = readData();
+  try { const v = await live(s?.token); if (v) data = { ...data, ...v }; } catch { /* usa a base de referência */ }
+  if (area === 'mentorada') return res.status(200).json(forMentees(data));
+  data.form_links = (data.form_links || []).filter(f => f.audience === 'mentora');
+  return res.status(200).json(data);
 }

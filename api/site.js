@@ -1,0 +1,36 @@
+// Textos, fotos e cores editados no /admin
+import { env, session, sameOrigin } from './_lib.js';
+const SLUG = /^(index|pesquisa-2026|edicao-2024|edicao-2025|mural-2024|mural-2025|mural-2026|equipe|sobre|parceiros|header|footer|theme)$/;
+const clean = h => String(h).replace(/<(script|iframe|object|embed|meta|link|base)\b[\s\S]*?(<\/\1>|>)/gi, '').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '').replace(/javascript:/gi, '');
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  const { url, key } = env();
+  if (!url || !key) return req.method === 'GET' ? res.status(200).json({}) : res.status(503).json({ error: 'Banco não configurado.' });
+  if (req.method === 'GET') {
+    const slugs = String(req.query?.slugs || '').split(',').filter(s => SLUG.test(s));
+    if (!slugs.length) return res.status(200).json({});
+    try {
+      const r = await fetch(`${url}/rest/v1/ppe_site?select=slug,content&slug=in.(${slugs.join(',')})`, { headers: { apikey: key }, signal: AbortSignal.timeout(5000) });
+      if (!r.ok) return res.status(200).json({});
+      return res.status(200).json(Object.fromEntries((await r.json()).map(x => [x.slug, x.content])));
+    } catch { return res.status(200).json({}); }
+  }
+  if (!['PUT', 'DELETE'].includes(req.method)) return res.status(405).json({ error: 'Método não permitido.' });
+  if (!sameOrigin(req)) return res.status(403).json({ error: 'Origem não permitida.' });
+  const s = await session(req, res);
+  if (s?.role !== 'admin') return res.status(401).json({ error: 'Entre como admin.' });
+  const slug = String(req.body?.slug || '');
+  if (!SLUG.test(slug)) return res.status(400).json({ error: 'Página inválida.' });
+  const headers = { apikey: key, Authorization: `Bearer ${s.token}`, 'Content-Type': 'application/json' };
+  let r;
+  if (req.method === 'DELETE') r = await fetch(`${url}/rest/v1/ppe_site?slug=eq.${slug}`, { method: 'DELETE', headers });
+  else {
+    const c = req.body.content || {};
+    const content = slug === 'theme'
+      ? Object.fromEntries(Object.entries(c).filter(([k, v]) => /^[a-z-]+$/.test(k) && /^#[0-9a-f]{6}$/i.test(v)))
+      : { html: clean(c.html || '') };
+    r = await fetch(`${url}/rest/v1/ppe_site?on_conflict=slug`, { method: 'POST', headers: { ...headers, Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ slug, content, updated_at: new Date().toISOString() }) });
+  }
+  return r.ok ? res.status(200).json({ ok: true }) : res.status(502).json({ error: 'O banco recusou a alteração. O arquivo SQL do admin já foi executado?' });
+}
