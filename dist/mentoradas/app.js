@@ -3,7 +3,15 @@ let D, page = 'inicio', weekSearch = '', materialSearch = '', eventSearch = '', 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 const copy = (key, fallback) => String(D?.panel_copy?.[key] || fallback);
-const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date());
+const today = () => {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Fortaleza', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(new Date()).reduce((values, part) => {
+    if (part.type !== 'literal') values[part.type] = part.value;
+    return values;
+  }, {});
+  return `${parts.year}-${parts.month}-${parts.day}`;
+};
 month = today().slice(0, 7);
 const date = (s, o = { day:'2-digit', month:'short' }) => s ? new Intl.DateTimeFormat('pt-BR', { ...o, timeZone:'America/Fortaleza' }).format(new Date(s + 'T12:00:00')) : 'Data a confirmar';
 const safeURL = value => { try { const u = new URL(String(value || ''), location.href); return ['https:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } };
@@ -14,6 +22,7 @@ const url = value => {
   return safeURL(s) || '#';
 };
 const link = (u, label, cls = 'button outline small') => u && url(u) !== '#' ? `<a class="${cls}" href="${esc(url(u))}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>` : '';
+const button = (action, label, cls = 'button small', attrs = '') => `<button class="${cls}" data-action="${action}" ${attrs}>${label}</button>`;
 const currentWeek = () => D.weeks.find(w => w.start <= today() && today() <= w.end) || D.weeks.find(w => w.start > today()) || D.weeks[D.weeks.length - 1];
 const openWeek = w => w.published === true;
 const plainList = value => Array.isArray(value) ? value : value ? [value] : [];
