@@ -64,3 +64,5 @@
  .mentee-profile-card>div:last-child{padding:15px}
 }
 @media(prefers-reduced-motion:reduce){.progress-track span,.quick-link{transition:none}}
+
+.resource-hub{padding:1.25rem;margin:1rem 0}.resource-links{display:flex;flex-wrap:wrap;gap:.65rem}.resource-pending{padding:.65rem .9rem;border:1px dashed var(--line);border-radius:999px;color:var(--muted)}
