@@ -175,3 +175,23 @@ Catálogo público: scripts/mentor_catalog.json, dist/data.json e ppe_settings.c
 - Estatísticas do painel das mentoras e rolagem horizontal em 768 px corrigidas.
 - Importante: início, Sobre, cabeçalho e rodapé podem ser sobrepostos por conteúdo salvo em `ppe_site` pelo admin. Se a mudança não aparecer, use "Voltar ao original" na página correspondente.
 - Pendente: aplicar no Supabase as migrações de formulários e do Café, se ainda não estiverem aplicadas. Card "Fale com a equipe" existe apenas no conteúdo salvo do banco; remova-o pelo admin.
+
+## Revisão 28/11/2026 — quarta rodada
+
+- Início: contagem regressiva automática removida. A data e o horário do Café são textos editáveis em "Editar site" (página Início). O link público da videochamada saiu da página; as informações de acesso ficam para as participantes, pelos canais do programa.
+- Início: "Ver todas as publicações e novidades" leva a `publicacoes.html`, página nova com novidades e edições. O bloco "Manual das mentoras" foi substituído por um bloco "Conheça o programa" para o público geral (Pesquisa 2026, Equipe e Sobre).
+- Início: perguntas frequentes voltaram ao layout anterior, sem campo de busca, com cada pergunta em uma cor. A imagem do registro visual mantém a proporção (sem esticar).
+- Sobre: capítulo 1 explica a necessidade do programa (autoestima, pertencimento e ampliação da presença de mulheres em STEM). Capítulo 3 traz três dados com fonte: Força Meninas (via Educa Mais Brasil, 2023), relatório UNESCO e British Council (2021) e artigo da PROA (2022). Cada número aparece com o contexto da pesquisa; o 14% do Ipea continua com a ressalva de que é histórico.
+- Admin: nova aba "Materiais" para adicionar, editar e excluir guias da biblioteca (`ppe_settings`, chave `guide_catalog`) e anexos de cada semana (`ppe_weeks`, campo `files`). Links precisam começar com https://.
+- Agenda e mural: a agenda é uma única lista que alimenta os painéis das mentoras e das mentoradas. Pessoas e murais (equipe, mentoras e mentoradas) já permitem adicionar, editar, reordenar e excluir perfis.
+- Fontes dos dados da página Sobre: educamaisbrasil.com.br (17/02/2023), britishcouncil.org.br (relatório de 2021) e proa.org.br (17/10/2022). Conferir se os números ainda são os mais recentes antes de publicar.
+
+## Revisão 28/11/2026 — conteúdos editáveis (quinta rodada)
+
+- Novo admin "Conteúdos do site": listas editáveis para linha do tempo, notícias, depoimentos, trabalhos publicados, agenda pública e áreas de pesquisa (adicionar, editar, ordenar com ↑ ↓ e excluir), mais endereços e contatos. Salva em `ppe_site` (slugs `conteudos` e `links`). Lista vazia oculta o bloco no site.
+- Site público: `assets/conteudos.js` renderiza os blocos (`data-conteudo`) e aplica os links (`data-link`: email, instagram, site) no rodapé de todas as páginas. Sem conteúdo salvo, valem os padrões do próprio arquivo.
+- Novidades: quiz "Em que etapa da pesquisa você está?" (Sobre); agenda pública com "Adicionar ao calendário" (.ics); áreas de pesquisa com exemplo de pergunta.
+- Acessibilidade: botão "Aa" em todas as páginas, com texto maior e alto contraste (preferência guardada neste navegador).
+- Segurança: a API aceita apenas texto nos blocos e links (sem HTML), com limites de tamanho.
+- Pendências: domínio próprio (ex.: pesquisaparaelas.org.br) e nome do projeto na Vercel são configurados no painel da Vercel, não no código; o campo "Endereço do site" só guarda o valor. Painel das mentoras: o nome do projeto na Vercel ainda contém "mentoras" no endereço. Não identifiquei a tela exata que aparece como "mentoras" na página inicial; se puder enviar uma captura, corrijo.
+- Aplicar as migrações de formulários e do Café no Supabase, se ainda não estiverem aplicadas.

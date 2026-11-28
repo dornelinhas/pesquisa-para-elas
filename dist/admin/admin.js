@@ -245,7 +245,7 @@ document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => {
   const tab = b.dataset.aba;
   document.querySelectorAll('[data-aba]').forEach(x => x.classList.toggle('ativa', x === b));
   $('#site').hidden = tab !== 'site'; $('#dados').hidden = tab === 'site';
-  say(''); if (tab === 'pessoas') run(async () => showPeople(await api('/api/admin?tabela=pessoas')), ''); else if (tab !== 'site') run(() => showData(tab), '');
+  say(''); if (tab === 'pessoas') run(async () => showPeople(await api('/api/admin?tabela=pessoas')), ''); else if (tab === 'materiais') run(() => showMateriais(), ''); else if (tab === 'conteudos') run(() => showConteudos(), ''); else if (tab !== 'site') run(() => showData(tab), '');
 });
 (async () => {
   const { role } = await api('/api/session');
@@ -254,3 +254,116 @@ document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => {
   Object.entries(theme || {}).forEach(([k, v]) => { const i = document.querySelector(`[data-cor="${k}"]`); if (i) i.value = v.toLowerCase(); });
   load();
 })();
+
+/* ---------- Materiais: guias da biblioteca e anexos por semana ---------- */
+const https = v => /^https:\/\/\S+$/i.test(String(v || '').trim()) || /^docs\/\S+$/.test(String(v || '').trim());
+async function showMateriais() {
+  const box = $('#dados');
+  const [semanas, geral, cont] = await Promise.all([api('/api/admin?tabela=semanas'), api('/api/admin?tabela=geral'), api('/api/content?area=mentora')]);
+  const linha = geral.find(r => r.id === 'program') || { id: 'program', content: {} };
+  const guias = [...(linha.content?.guide_catalog || cont.guide_catalog || [])];
+  const opcoes = semanas.map(x => `<option value="${Number(x.number)}">Semana ${Number(x.number)} · ${esc(x.content?.title || '')}</option>`).join('');
+  box.innerHTML = `<div class="people-intro"><h1>Materiais do programa</h1><p>Adicione, edite ou remova guias da biblioteca e os anexos de cada semana. As mudanças aparecem nos painéis das mentoras e das mentoradas depois de salvas.</p><p class="people-note">Links de anexos precisam começar com https://. Os anexos já existentes em arquivos privados (docs/...) podem ser mantidos como estão.</p></div>
+  <details open><summary>Biblioteca de guias <small id="guias-total"></small></summary><div id="guias-lista"></div>
+    <form id="guia-novo" class="campos" style="padding-top:12px"><label>Título do guia<input name="title" required maxlength="200" placeholder="Ex.: Guia 5 · Título"></label><label>Link do guia (https://)<input name="url" type="url" required placeholder="https://drive.google.com/..."></label><div class="acoes" style="grid-column:1/-1"><button class="forte" type="submit">Adicionar guia</button><span class="status"></span></div></form></details>
+  <details open><summary>Anexos por semana <small>Adicione um anexo a uma semana</small></summary>
+    <form id="anexo-novo" class="campos" style="padding-top:12px"><label>Semana<select name="semana">${opcoes}</select></label><label>Nome do anexo<input name="label" required maxlength="160" placeholder="Ex.: Cartão de entrega"></label><label class="largo">Link do anexo (https://)<input name="url" type="url" required placeholder="https://..."></label><div class="acoes" style="grid-column:1/-1"><button class="forte" type="submit">Adicionar anexo</button><span class="status"></span></div></form>
+    <div id="anexos-lista"></div></details>`;
+
+  const salvarGuias = (lista, msg) => run(async () => {
+    await api('/api/admin?tabela=geral', 'PUT', { row: { id: 'program', content: { ...(linha.content || {}), guide_catalog: lista } } });
+    linha.content = { ...(linha.content || {}), guide_catalog: lista };
+    guias.splice(0, guias.length, ...lista);
+    renderGuias();
+  }, msg);
+  const renderGuias = () => {
+    $('#guias-total').textContent = `${guias.length} ${guias.length === 1 ? 'guia' : 'guias'}`;
+    $('#guias-lista').innerHTML = guias.map((g, i) => `<div class="linha-mat"><label>Título<input value="${esc(g.title)}" data-g="${i}" data-campo="title"></label><label>Link<input value="${esc(g.url)}" data-g="${i}" data-campo="url"></label><div class="acoes"><button type="button" data-acao="salvar-guia" data-i="${i}">Salvar</button><button type="button" class="apagar" data-acao="apagar-guia" data-i="${i}">Excluir</button></div></div>`).join('') || '<p class="people-note">Nenhum guia cadastrado ainda.</p>';
+  };
+  const renderAnexos = () => {
+    $('#anexos-lista').innerHTML = semanas.filter(x => (x.content?.files || []).length).map(x => `<details><summary>Semana ${Number(x.number)} · ${esc(x.content.title || '')} <small>${x.content.files.length} anexos</small></summary>${x.content.files.map((f, i) => `<div class="linha-mat"><label>Nome<input value="${esc(f.label)}" data-s="${Number(x.number)}" data-i="${i}" data-campo="label"></label><label>Link<input value="${esc(f.url)}" data-s="${Number(x.number)}" data-i="${i}" data-campo="url"></label><div class="acoes"><button type="button" data-acao="salvar-anexo" data-s="${Number(x.number)}" data-i="${i}">Salvar</button><button type="button" class="apagar" data-acao="apagar-anexo" data-s="${Number(x.number)}" data-i="${i}">Excluir</button></div></div>`).join('')}</details>`).join('') || '<p class="people-note">Nenhum anexo cadastrado.</p>';
+  };
+  const salvarSemana = (x, files) => api('/api/admin?tabela=semanas', 'PUT', { row: { number: Number(x.number), content: { ...(x.content || {}), files }, visible: x.visible ?? true } });
+
+  $('#guia-novo').onsubmit = e => { e.preventDefault(); const f = e.target; const title = f.title.value.trim(), url = f.url.value.trim();
+    if (!https(url)) return say('O link do guia precisa começar com https://.');
+    const number = Math.max(0, ...guias.map(g => Number(g.number) || 0)) + 1;
+    salvarGuias([...guias, { number, title, url }], 'Guia adicionado à biblioteca.').then(() => f.reset()); };
+  $('#anexo-novo').onsubmit = e => { e.preventDefault(); const f = e.target; const x = semanas.find(w => Number(w.number) === Number(f.semana.value)); const label = f.label.value.trim(), url = f.url.value.trim();
+    if (!https(url)) return say('O link do anexo precisa começar com https://.');
+    run(async () => { const files = [...(x.content?.files || []), { label, url }]; await salvarSemana(x, files); x.content = { ...(x.content || {}), files }; renderAnexos(); f.reset(); }, 'Anexo adicionado à semana.'); };
+  box.dataset.materiais = '1';
+  window._materiais = { guias, semanas, salvarGuias, salvarSemana, renderGuias, renderAnexos, linha };
+  renderGuias(); renderAnexos();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-acao]'); if (!b || !window._materiais) return;
+  const M = window._materiais, a = b.dataset.acao;
+  if (a === 'salvar-guia' || a === 'apagar-guia') {
+    const i = Number(b.dataset.i);
+    if (a === 'apagar-guia') { if (!confirm('Excluir este guia da biblioteca?')) return; return M.salvarGuias(M.guias.filter((_, k) => k !== i), 'Guia excluído.'); }
+    const cur = [...M.guias]; const title = document.querySelector(`[data-g="${i}"][data-campo="title"]`).value.trim(), url = document.querySelector(`[data-g="${i}"][data-campo="url"]`).value.trim();
+    if (!title || !https(url)) return say('Preencha o título e um link https://.');
+    cur[i] = { ...cur[i], title, url }; return M.salvarGuias(cur, 'Guia salvo.');
+  }
+  if (a === 'salvar-anexo' || a === 'apagar-anexo') {
+    const x = M.semanas.find(w => Number(w.number) === Number(b.dataset.s)); const i = Number(b.dataset.i);
+    if (a === 'apagar-anexo') { if (!confirm('Excluir este anexo?')) return; return run(async () => { const files = (x.content.files || []).filter((_, k) => k !== i); await M.salvarSemana(x, files); x.content.files = files; M.renderAnexos(); }, 'Anexo excluído.'); }
+    const label = document.querySelector(`[data-s="${x.number}"][data-i="${i}"][data-campo="label"]`).value.trim(), url = document.querySelector(`[data-s="${x.number}"][data-i="${i}"][data-campo="url"]`).value.trim();
+    if (!label || !https(url)) return say('Preencha o nome e um link https:// para o anexo.');
+    return run(async () => { const files = [...(x.content.files || [])]; files[i] = { ...files[i], label, url }; await M.salvarSemana(x, files); x.content.files = files; M.renderAnexos(); }, 'Anexo salvo.');
+  }
+});
+
+/* ---------- Conteúdos do site: blocos editáveis e links ---------- */
+const CONT_CAMPOS = {
+  timeline: { t: 'Linha do tempo', item: 'Marco', campos: [['year', 'Ano'], ['title', 'Título'], ['text', 'Texto', 1]] },
+  noticias: { t: 'Notícias sobre mulheres na ciência', item: 'Notícia', campos: [['title', 'Título'], ['date', 'Fonte e data'], ['text', 'Resumo', 1], ['url', 'Link (https://)']] },
+  depoimentos: { t: 'Depoimentos', item: 'Depoimento', campos: [['name', 'Nome'], ['role', 'Função ou vínculo'], ['text', 'Depoimento', 1]] },
+  trabalhos: { t: 'Trabalhos publicados', item: 'Trabalho', campos: [['title', 'Título'], ['year', 'Ano'], ['area', 'Área'], ['text', 'Resumo', 1], ['url', 'Link do trabalho (https://)']] },
+  agenda: { t: 'Agenda pública', item: 'Encontro', campos: [['title', 'Título'], ['date', 'Data (AAAA-MM-DD)'], ['time', 'Horário'], ['text', 'Descrição', 1], ['url', 'Link (opcional, https://)']] },
+  areas: { t: 'Áreas de pesquisa (com exemplo de pergunta)', item: 'Área', campos: [['title', 'Área'], ['text', 'Exemplo de pergunta', 1]] }
+};
+const LINK_CAMPOS = [['site', 'Endereço do site (ex.: pesquisaparaelas.org.br)'], ['email', 'E-mail de contato'], ['instagram', 'Link do Instagram'], ['mentoras_url', 'Endereço do painel das mentoras'], ['mentoradas_url', 'Endereço do painel das mentoradas']];
+const itemCont = (k, vals) => `<div class="cont-item" data-c="${k}"><div class="cont-cab"><b class="cont-tit">${esc(vals[CONT_CAMPOS[k].campos[0][0]] || 'Novo item')}</b><span class="cont-botoes"><button type="button" data-cacao="cima" aria-label="Mover para cima">↑</button><button type="button" data-cacao="baixo" aria-label="Mover para baixo">↓</button><button type="button" class="apagar" data-cacao="excluir">Excluir</button></span></div><div class="campos">${CONT_CAMPOS[k].campos.map(([c, rot, grande]) => grande ? `<label class="largo">${esc(rot)}<textarea rows="3" data-campo="${c}">${esc(vals[c] || '')}</textarea></label>` : `<label>${esc(rot)}<input type="text" data-campo="${c}" value="${esc(vals[c] || '')}"></label>`).join('')}</div></div>`;
+async function showConteudos() {
+  const box = $('#dados');
+  const r = await api('/api/site?slugs=conteudos,links');
+  const C = r.conteudos && typeof r.conteudos === 'object' ? r.conteudos : {};
+  const L = r.links && typeof r.links === 'object' ? r.links : {};
+  const blocos = Object.keys(CONT_CAMPOS).map(k => {
+    const itens = Array.isArray(C[k]) ? C[k] : [];
+    return `<details open data-bloco-admin="${k}"><summary>${esc(CONT_CAMPOS[k].t)} <small>${itens.length} ${itens.length === 1 ? 'item' : 'itens'}${itens.length ? '' : ' · oculto no site'}</small></summary><div class="cont-lista">${itens.map(v => itemCont(k, v)).join('')}</div><div class="acoes"><button type="button" data-cadd="${k}">+ Adicionar ${esc(CONT_CAMPOS[k].item.toLowerCase())}</button></div></details>`;
+  }).join('');
+  box.innerHTML = `<div class="people-intro"><h1>Conteúdos do site</h1><p>Edite as seções que aparecem no site público. Use ↑ e ↓ para ordenar, Excluir para remover e "Salvar conteúdos" para publicar. Uma lista vazia some do site.</p><p class="people-note">Os padrões do site continuam valendo enquanto nenhum conteúdo for salvo para uma seção.</p></div>
+  <details open><summary>Endereços e contatos <small>usados pelo rodapé e pelos botões</small></summary><div class="campos" id="links-form" style="padding-top:12px">${LINK_CAMPOS.map(([k, rot]) => `<label>${esc(rot)}<input type="text" data-link-campo="${k}" value="${esc(L[k] || '')}"></label>`).join('')}</div></details>
+  ${blocos}
+  <div class="barra-salvar"><button class="forte" id="cont-salvar" type="button">Salvar conteúdos</button><span class="status" id="cont-status" aria-live="polite"></span></div>`;
+  box.querySelectorAll('[data-cadd]').forEach(b => b.onclick = () => {
+    const k = b.dataset.cadd; const vazio = Object.fromEntries(CONT_CAMPOS[k].campos.map(([c]) => [c, '']));
+    const det = b.closest('details').querySelector('.cont-lista'); det.insertAdjacentHTML('beforeend', itemCont(k, vazio));
+    det.lastElementChild.querySelector('input,textarea')?.focus();
+  });
+  const coletar = () => {
+    const out = {};
+    for (const k of Object.keys(CONT_CAMPOS)) {
+      out[k] = [...box.querySelectorAll(`.cont-item[data-c="${k}"]`)].map(el => Object.fromEntries([...el.querySelectorAll('[data-campo]')].map(x => [x.dataset.campo, x.value.trim()]))).filter(v => Object.values(v).some(x => x !== ''));
+    }
+    return out;
+  };
+  box.onclick = e => {
+    const b = e.target.closest('[data-cacao]'); if (!b) return;
+    const el = b.closest('.cont-item'); const a = b.dataset.cacao;
+    if (a === 'excluir') { if (confirm('Excluir este item? Ele sai do site após salvar.')) el.remove(); }
+    if (a === 'cima' && el.previousElementSibling) el.previousElementSibling.before(el);
+    if (a === 'baixo' && el.nextElementSibling) el.nextElementSibling.after(el);
+  };
+  box.addEventListener('input', e => { if (e.target.dataset.campo === undefined) return; const it = e.target.closest('.cont-item'); const primeiro = it.querySelector('[data-campo]'); if (e.target === primeiro) it.querySelector('.cont-tit').textContent = e.target.value || 'Novo item'; });
+  $('#cont-salvar').onclick = () => run(async () => {
+    const conteudos = coletar();
+    const links = Object.fromEntries([...box.querySelectorAll('[data-link-campo]')].map(x => [x.dataset.linkCampo, x.value.trim()]));
+    for (const k of Object.keys(CONT_CAMPOS)) for (const it of conteudos[k]) { if (Object.values(it).some(v => /^javascript:/i.test(v))) throw new Error('Links javascript: não são permitidos.'); }
+    await api('/api/site', 'PUT', { slug: 'conteudos', content: conteudos });
+    await api('/api/site', 'PUT', { slug: 'links', content: links });
+  }, 'Conteúdos publicados. O site atualiza em instantes.');
+}

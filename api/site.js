@@ -1,6 +1,15 @@
 // Textos, fotos e cores editados no /admin
 import { env, session, sameOrigin } from './_lib.js';
-const SLUG = /^(index|pesquisa-2026|edicao-2024|edicao-2025|mural-2024|mural-2025|mural-2026|equipe|sobre|parceiros|header|footer|theme)$/;
+const SLUG = /^(index|pesquisa-2026|edicao-2024|edicao-2025|mural-2024|mural-2025|mural-2026|equipe|sobre|parceiros|header|footer|theme|conteudos|links)$/;
+// Blocos estruturados (conteudos, links): só texto simples, com limites de tamanho
+const deep = (v, d = 0) => {
+  if (d > 4) return null;
+  if (typeof v === 'string') return v.replace(/<[^>]*>/g, '').replace(/javascript:/gi, '').slice(0, 2000);
+  if (typeof v === 'number' || typeof v === 'boolean') return v;
+  if (Array.isArray(v)) return v.slice(0, 200).map(x => deep(x, d + 1));
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).slice(0, 50).map(([k, x]) => [String(k).slice(0, 40), deep(x, d + 1)]));
+  return null;
+};
 const clean = h => String(h).replace(/<(script|iframe|object|embed|meta|link|base)\b[\s\S]*?(<\/\1>|>)/gi, '').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '').replace(/javascript:/gi, '');
 
 export default async function handler(req, res) {
@@ -27,7 +36,7 @@ export default async function handler(req, res) {
   if (req.method === 'DELETE') r = await fetch(`${url}/rest/v1/ppe_site?slug=eq.${slug}`, { method: 'DELETE', headers });
   else {
     const c = req.body.content || {};
-    const content = slug === 'theme'
+    const content = ['conteudos', 'links'].includes(slug) ? deep(c) : slug === 'theme'
       ? Object.fromEntries(Object.entries(c).filter(([k, v]) => /^[a-z-]+$/.test(k) && /^#[0-9a-f]{6}$/i.test(v)))
       : { html: clean(c.html || '') };
     r = await fetch(`${url}/rest/v1/ppe_site?on_conflict=slug`, { method: 'POST', headers: { ...headers, Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ slug, content, updated_at: new Date().toISOString() }) });
