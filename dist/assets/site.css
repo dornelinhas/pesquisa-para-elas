@@ -326,3 +326,16 @@ html.acess-contraste a{color:#1a0080!important;text-decoration:underline!importa
 .eventos-page .evento-data{font-weight:700}
 .eventos-page .evento-acoes{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:auto;padding-top:.3rem}
 .eventos-page .evento-vazio{grid-column:1/-1;padding:1.25rem;border:2px dashed rgb(var(--primary,84 32 153));border-radius:1rem;background:#eee5fa}
+
+/* Ajustes de espaçamento e paleta editável da agenda pública */
+.eventos-page .eventos-intro{display:flex;flex-direction:column;gap:.9rem}
+.eventos-page .eventos-intro h1,.eventos-page .eventos-intro p{margin:0}
+.eventos-page .eventos-intro p{max-width:65ch;line-height:1.7}
+.eventos-page .eventos-lista{margin-top:.8rem}
+.eventos-page .evento-vazio{display:flex;flex-direction:column;gap:.75rem;padding:1.7rem 1.85rem}
+.eventos-page .evento-vazio h2,.eventos-page .evento-vazio p{margin:0;line-height:1.6}
+.eventos-page .evento-card[data-color="amarelo"]{background:#fff1bc}
+.eventos-page .evento-card[data-color="lavanda"]{background:#eee5fa}
+.eventos-page .evento-card[data-color="menta"]{background:#e4f4ed}
+.eventos-page .evento-card[data-color="rosa"]{background:#f8dfeb}
+.eventos-page .evento-card[data-color="branco"]{background:#fff}
