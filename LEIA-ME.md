@@ -102,3 +102,13 @@ O mural segue os 30 nomes da coluna Nome da aba mentoras aprovadas, conforme con
 O diretório está organizado por área, com busca e filtros, sem flores ou fundos decorativos nos perfis. A agenda oferece calendário mensal, lista de todo o programa, busca, filtros de tipo e período e detalhes de preparação e conexão com a semana. Temas sugeridos e informações pendentes estão identificados. O percurso oferece visualização de entregas e blocos expansíveis de orientações.
 
 Catálogo público: scripts/mentor_catalog.json, dist/data.json e ppe_settings.content.mentors. São 30 perfis. Fotos e bios futuras serão incorporadas quando fornecidas pela coordenação.
+
+
+## Atualização: site completo (28/11/2026)
+
+- Site público na raiz (`dist/*.html`), painel das mentoras em `/mentoras/`, das mentoradas em `/mentoradas/`, login em `/entrar.html` e admin em `/admin/`.
+- Conteúdo e anexos dos painéis ficam em `private/` e são entregues pela API.
+- `PROTECAO=on` exige login nos painéis. O admin sempre exige login.
+- Banco: executar uma vez `supabase/site_admin.sql`. Passo a passo em `COMO-PUBLICAR.md`.
+- As políticas de leitura antigas das tabelas ppe_ não foram alteradas: quem tiver a chave publicável (que o site não envia ao navegador) ainda lê esses dados direto no Supabase.
+- `Painel_Mentoras_PREVIA.html` é uma prévia antiga e não é publicada.
