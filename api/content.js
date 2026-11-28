@@ -15,7 +15,7 @@ const visibleProfiles = rows => (rows || [])
 // Mentoradas recebem somente os campos abaixo (nada das orientações das mentoras).
 export function forMentees(d) {
   return {
-    ...pick(d, ['updated', 'program', 'classroom_url', 'calendar_url', 'guide_catalog', 'mentee_links']),
+    ...pick(d, ['updated', 'program', 'classroom_url', 'calendar_url', 'guide_catalog', 'mentee_links', 'panel_copy']),
     mentees: visibleProfiles(d.mentees),
     weeks: d.weeks.map(w => ({
       ...pick(w, ['number', 'title', 'start', 'end', 'published', 'summary', 'concept', 'learn', 'steps', 'delivery', 'files', 'guide_refs', 'classroom_url', 'materials_url']),
