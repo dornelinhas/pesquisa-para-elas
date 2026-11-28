@@ -116,9 +116,9 @@ const ROTULOS = Object.assign({}, NAMES, { kind: 'Tipo de encontro', description
 function nice(name, value) {
   const label = esc(ROTULOS[name] || name);
   const tipo = name === 'audience' ? 'audience' : typeof value === 'boolean' ? 'bool' : Array.isArray(value) && value.every(x => typeof x === 'string') ? 'list' : value && typeof value === 'object' ? 'json' : typeof value === 'number' ? 'num' : /(^start$|^end$|release_date|^date$)/.test(name) ? 'date' : /url$/.test(name) ? 'url' : 'text';
+  const attr = `name="${esc(name)}" data-tipo="${tipo}"`;
   if (tipo === 'json') return '';
   if (tipo === 'audience') return `<label>${label}<select ${attr}><option value="todas"${value === 'todas' || !value ? ' selected' : ''}>Todas as participantes (privado)</option><option value="publico"${value === 'publico' ? ' selected' : ''}>Público geral</option><option value="mentora"${value === 'mentora' ? ' selected' : ''}>Somente mentoras</option><option value="mentorada"${value === 'mentorada' ? ' selected' : ''}>Somente mentoradas</option></select></label>`;
-  const attr = `name="${esc(name)}" data-tipo="${tipo}"`;
   if (tipo === 'bool') return `<label class="check"><input type="checkbox" ${attr}${value ? ' checked' : ''}> ${label}</label>`;
   const text = tipo === 'list' ? value.join('\n') : value ?? '';
   if (tipo === 'date') return `<label>${label}<input type="date" ${attr} value="${esc(text)}"></label>`;
@@ -218,7 +218,7 @@ async function showData(tab) {
   const box = $('#dados'); box.innerHTML = '';
   const rows = await api(`/api/admin?tabela=${tab}`);
   if (tab === 'pessoas') return showPeople(rows);
-  if (tab === 'agenda') box.innerHTML = '<div class="people-intro"><h1>Agenda e eventos</h1><p>Defina o público de cada evento. Só eventos marcados como “Público geral” aparecem na página pública e podem exibir o link de acesso. Os demais ficam no painel de mentoras, de mentoradas ou nos dois painéis.</p><p class="people-note">Eventos antigos sem definição de público continuam nos painéis do programa e não são divulgados na página pública.</p></div>';
+  if (tab === 'agenda') box.innerHTML = '<div class="people-intro"><h1>Eventos e agenda</h1><p>Cadastre, edite, oculte ou remova os eventos nesta aba. Para o encontro aparecer na página pública <a href="/eventos.html" target="_blank" rel="noopener">Eventos</a>, marque “Público geral” e mantenha “Publicado nos painéis” ativado. Eventos do programa podem ficar só para mentoras, só para mentoradas ou para os dois grupos.</p><p class="people-note">A data informa quando o encontro acontece; a opção de publicação controla se ele aparece no site ou nos painéis.</p></div>';
   if (tab === 'propostas') { box.innerHTML = rows.map(r => `<details><summary>${esc(r.name)} · ${esc(r.kind)} · ${esc(r.created_at?.slice(0, 10))}</summary><p>${esc(r.email)}</p><p>${esc(r.message)}</p></details>`).join('') || '<p>Nenhuma proposta.</p>'; return; }
   if (tab === 'agenda') rows.push({ _novo: true, content: { id: 'evento-' + Date.now(), date: '', title: '', kind: 'Encontro', week: null, description: '', time: null, speaker: null, speaker_status: 'nao_se_aplica', theme: null, suggested_theme: null, audience: 'todas', meeting_url: null, recording_url: null, accept_interest: false } });
   if (tab === 'formularios') rows.push({ _novo: true, number: 1, audience: 'mentorada', release_date: '', url: '', published: false });

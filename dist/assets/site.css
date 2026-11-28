@@ -297,3 +297,32 @@ html.acess-contraste a{color:#1a0080!important;text-decoration:underline!importa
 .agenda-contagem{align-self:flex-start;border-radius:999px;padding:.25rem .7rem;background:#fff1bc;color:#2b2030;font-size:.88rem;font-weight:700}
 .agenda-data-legenda{font-weight:700}
 @media(max-width:700px){.science-metrics,.edicao-metricas{grid-template-columns:1fr}.science-metric{box-shadow:3px 3px 0 rgb(var(--on-surface,41 37 45))}.edicao-metricas>div{padding:.85rem}}
+
+/* Sobre: cards de dados coloridos e etapas com estado interativo visível */
+.sobre-trilha .trilha-passo:nth-child(4n + 1){background:#fff1b8}
+.sobre-trilha .trilha-passo:nth-child(4n + 2){background:#e8def8}
+.sobre-trilha .trilha-passo:nth-child(4n + 3){background:#dff3ea}
+.sobre-trilha .trilha-passo:nth-child(4n){background:#f8dfeb}
+.sobre-trilha .trilha-passo:hover,.sobre-trilha .trilha-passo:focus-visible,.sobre-trilha .trilha-passo.is-active{background:#f4c542}
+.sobre-etapa{box-shadow:4px 4px 0 rgb(var(--on-surface,41 37 45));transition:transform .18s ease,box-shadow .18s ease}
+.sobre-etapa:nth-child(4n + 1){background:#fff8dc}
+.sobre-etapa:nth-child(4n + 2){background:#f2ebfb}
+.sobre-etapa:nth-child(4n + 3){background:#e7f5ee}
+.sobre-etapa:nth-child(4n){background:#fbeaf1}
+.sobre-etapa:target{transform:translateY(-3px);box-shadow:7px 7px 0 rgb(var(--primary,84 32 153))}
+.science-metric:nth-child(odd){background:#eee5fa}
+.science-metric:nth-child(even){background:#fff1bc}
+.science-metric .sobre-link{width:fit-content}
+@media(prefers-reduced-motion:reduce){.sobre-etapa,.trilha-passo{transition:none}}
+/* Página de eventos públicos */
+.eventos-page .eventos-intro{max-width:52rem}
+.eventos-page .eventos-lista{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:1rem}
+.eventos-page .evento-card{min-width:0;padding:1.35rem;border:2px solid rgb(var(--on-surface,41 37 45));border-radius:1rem;box-shadow:4px 4px 0 rgb(var(--on-surface,41 37 45));display:flex;flex-direction:column;gap:.7rem;background:#fff}
+.eventos-page .evento-card:nth-child(3n + 1){background:#fff1bc}
+.eventos-page .evento-card:nth-child(3n + 2){background:#eee5fa}
+.eventos-page .evento-card:nth-child(3n){background:#e4f4ed}
+.eventos-page .evento-card h2,.eventos-page .evento-card p{margin:0;overflow-wrap:anywhere}
+.eventos-page .evento-contagem{font-weight:700;color:rgb(var(--primary,84 32 153))}
+.eventos-page .evento-data{font-weight:700}
+.eventos-page .evento-acoes{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:auto;padding-top:.3rem}
+.eventos-page .evento-vazio{grid-column:1/-1;padding:1.25rem;border:2px dashed rgb(var(--primary,84 32 153));border-radius:1rem;background:#eee5fa}

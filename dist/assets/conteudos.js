@@ -84,7 +84,25 @@
     if (areasEstaticas && document.querySelector('[data-conteudo="areas"]') && !document.querySelector('[data-conteudo="areas"]').closest('[data-bloco]').hidden) areasEstaticas.hidden = true;
   };
 
-  // Quiz (sobre): leva a uma etapa do percurso
+
+  // Etapas de mentoria: indica visualmente o destino escolhido.
+  const passosTrilha = [...document.querySelectorAll('.trilha-passo')];
+  const marcaEtapa = () => {
+    const id = location.hash.slice(1);
+    passosTrilha.forEach(a => {
+      const ativa = a.getAttribute('href') === '#' + id;
+      a.classList.toggle('is-active', !!id && ativa);
+      if (ativa) a.setAttribute('aria-current', 'step'); else a.removeAttribute('aria-current');
+    });
+  };
+  passosTrilha.forEach(a => a.addEventListener('click', () => {
+    passosTrilha.forEach(x => { x.classList.remove('is-active'); x.removeAttribute('aria-current'); });
+    a.classList.add('is-active'); a.setAttribute('aria-current', 'step');
+  }));
+  window.addEventListener('hashchange', marcaEtapa);
+  marcaEtapa();
+
+    // Quiz (sobre): leva a uma etapa do percurso
   const quiz = document.querySelector('[data-quiz]');
   if (quiz) {
     const perguntas = [
