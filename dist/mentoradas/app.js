@@ -22,6 +22,7 @@ const url = value => {
   return safeURL(s) || '#';
 };
 const link = (u, label, cls = 'button outline small') => u && url(u) !== '#' ? `<a class="${cls}" href="${esc(url(u))}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>` : '';
+const button = (action, label, cls = 'button small', attrs = '') => `<button class="${cls}" data-action="${action}" ${attrs}>${label}</button>`;
 const currentWeek = () => D.weeks.find(w => w.start <= today() && today() <= w.end) || D.weeks.find(w => w.start > today()) || D.weeks[D.weeks.length - 1];
 const openWeek = w => w.published === true;
 const plainList = value => Array.isArray(value) ? value : value ? [value] : [];
