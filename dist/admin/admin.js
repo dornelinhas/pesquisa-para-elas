@@ -8,7 +8,7 @@ async function api(path, method = 'GET', body) {
   if (!r.ok) throw new Error(d.error || 'Não foi possível concluir.');
   return d;
 }
-const run = async (fn, ok) => { try { say('Aguarde…'); await fn(); say(ok || ''); } catch (e) { say(e.message); } };
+const run = async (fn, ok) => { try { say('Aguarde…'); await fn(); say(ok || 'Salvo no banco. O site atualiza em instantes.'); } catch (e) { say(e.message); } };
 
 /* ---------- editor visual ---------- */
 const frame = $('#quadro');
@@ -96,13 +96,14 @@ $('#salvar-cores').onclick = () => run(() => api('/api/site', 'PUT', { slug: 'th
 /* ---------- dados dos painéis ---------- */
 const FIXED = ['number', 'id', 'updated_at', 'created_at'];
 const PEOPLE = { equipe: 'Equipe', mentora: 'Mentoras', mentorada: 'Mentoradas' };
-const NAMES = { title: 'Título', summary: 'Resumo', concept: 'Conceito', steps: 'Passos (um por linha)', delivery: 'Entrega', support: 'Como a mentora apoia', published: 'Liberada', date: 'Data (AAAA-MM-DD)', start: 'Início', end: 'Fim', time: 'Horário', speaker: 'Convidada', meeting_url: 'Link do encontro', url: 'Link', release_date: 'Data de liberação', audience: 'Público (mentora ou mentorada)', description: 'Descrição', classroom_url: 'Link do Classroom', mentors: 'Mural de mentoras' };
+const NAMES = { title: 'Título', summary: 'Resumo', concept: 'Conceito', steps: 'Passos (um por linha)', delivery: 'Entrega', support: 'Como a mentora apoia', published: 'Publicar formulário nesta área', date: 'Data (AAAA-MM-DD)', start: 'Início', end: 'Fim', time: 'Horário', speaker: 'Convidada', meeting_url: 'Link do encontro', url: 'Link', release_date: 'Data prevista (não publica sozinho)', audience: 'Público (mentora ou mentorada)', description: 'Descrição', classroom_url: 'Link do Classroom', mentors: 'Mural de mentoras' };
 function field(name, value) {
   const label = esc(NAMES[name] || name);
-  const type = typeof value === 'boolean' ? 'bool' : Array.isArray(value) && value.every(x => typeof x === 'string') ? 'list' : value && typeof value === 'object' ? 'json' : typeof value === 'number' ? 'num' : 'text';
+  const type = typeof value === 'boolean' ? 'bool' : Array.isArray(value) && value.every(x => typeof x === 'string') ? 'list' : value && typeof value === 'object' ? 'json' : typeof value === 'number' ? 'num' : name === 'release_date' ? 'date' : name === 'url' ? 'url' : 'text';
   const attr = `name="${esc(name)}" data-tipo="${type}"`;
   if (type === 'bool') return `<label>${label}<select ${attr}><option value="true"${value ? ' selected' : ''}>sim</option><option value="false"${value ? '' : ' selected'}>não</option></select></label>`;
   const text = type === 'list' ? value.join('\n') : type === 'json' ? JSON.stringify(value, null, 2) : value ?? '';
+  if (type === 'date' || type === 'url') return `<label>${label}<input type="${type}" ${attr} value="${esc(text)}"></label>`;
   return `<label>${label}<textarea ${attr} rows="${String(text).length > 90 || type !== 'text' ? 5 : 1}">${esc(text)}</textarea></label>`;
 }
 const read = el => { const t = el.dataset.tipo, v = el.value; if (t === 'bool') return v === 'true'; if (t === 'list') return v.split('\n').map(x => x.trim()).filter(Boolean); if (t === 'json') return JSON.parse(v); if (t === 'num') return Number(v); return v === '' ? null : v; };
@@ -121,7 +122,7 @@ function profileCard(row, open = false) {
         <label>Área ou tema<input name="area" maxlength="200" value="${esc(val('area'))}" placeholder="Ex.: Ciências biológicas"></label>
         <label class="wide">Áreas adicionais<textarea name="areas" rows="2" placeholder="Separe por vírgulas">${esc(areas)}</textarea></label>
         <label class="wide">Mini bio<textarea name="bio" maxlength="2000" rows="4" placeholder="Apresente a pessoa em poucas linhas">${esc(val('bio'))}</textarea></label>
-        <label class="wide">Endereço da foto<input name="photo_url" maxlength="1000" value="${esc(val('photo_url'))}" placeholder="Envie uma foto ou cole um endereço https://"></label>
+        <label class="wide">URL da imagem<input name="photo_url" type="url" maxlength="1000" value="${esc(val('photo_url'))}" placeholder="Cole um endereço https:// ou use o envio de foto"></label><div class="profile-image-preview wide" data-profile-preview aria-live="polite">${String(val('photo_url')||'').startsWith('https://') ? `<img src="${esc(val('photo_url'))}" alt="" loading="lazy">` : '<span>A prévia da imagem aparece aqui.</span>'}</div>
         <label class="wide">Descrição da foto (texto alternativo)<input name="photo_alt" maxlength="240" value="${esc(val('photo_alt'))}" placeholder="Descreva a imagem para leitores de tela"></label>
         <label class="upload">Enviar foto<input type="file" accept="image/png,image/jpeg,image/webp" data-profile-photo></label>
         <label>Ordem no mural<input name="sort_order" type="number" min="0" step="1" value="${esc(val('sort_order', 0))}"></label>
@@ -169,6 +170,9 @@ function bindProfileCards() {
       if (!confirm('Excluir este perfil? Essa ação remove somente o card de perfil.')) return;
       run(async () => { await api('/api/admin?tabela=pessoas', 'DELETE', { row: { id: form.dataset.id } }); await showPeople(await api('/api/admin?tabela=pessoas')); }, 'Perfil excluído.');
     });
+    const preview = form.querySelector('[data-profile-preview]');
+    const updatePreview = () => { const value = field('photo_url').value.trim(); preview.innerHTML = value.startsWith('https://') ? `<img src="${esc(value)}" alt="" loading="lazy">` : '<span>A prévia da imagem aparece aqui.</span>'; };
+    field('photo_url').addEventListener('input', updatePreview);
     form.querySelector('[data-profile-photo]')?.addEventListener('change', event => run(async () => {
       const file = event.target.files[0];
       if (!file) return;
@@ -176,6 +180,7 @@ function bindProfileCards() {
       if (!alt.value.trim()) alt.value = prompt('Descreva a foto (texto alternativo):', '') || '';
       const { url } = await api('/api/admin?acao=foto', 'POST', { data: await shrink(file) });
       form.querySelector('[name="photo_url"]').value = url;
+      updatePreview();
       event.target.value = '';
     }, 'Foto enviada. Salve o perfil para aplicar.'));
   });
@@ -194,7 +199,7 @@ async function showData(tab) {
   if (tab === 'pessoas') return showPeople(rows);
   if (tab === 'propostas') { box.innerHTML = rows.map(r => `<details><summary>${esc(r.name)} · ${esc(r.kind)} · ${esc(r.created_at?.slice(0, 10))}</summary><p>${esc(r.email)}</p><p>${esc(r.message)}</p></details>`).join('') || '<p>Nenhuma proposta.</p>'; return; }
   if (tab === 'agenda') rows.push({ _novo: true, content: { id: 'evento-' + Date.now(), date: '', title: '', kind: 'Encontro', week: null, description: '', time: null, speaker: null, speaker_status: 'nao_se_aplica', theme: null, suggested_theme: null, meeting_url: null, recording_url: null, accept_interest: false } });
-  if (tab === 'formularios') rows.push({ _novo: true, number: 1, audience: 'mentorada', release_date: '', url: '' });
+  if (tab === 'formularios') rows.push({ _novo: true, number: 1, audience: 'mentorada', release_date: '', url: '', published: false });
   rows.forEach(row => {
     const flat = tab === 'formularios';
     const data = flat ? Object.fromEntries(Object.entries(row).filter(([k]) => k !== '_novo')) : row.content;
@@ -204,7 +209,7 @@ async function showData(tab) {
     const build = () => {
       const next = { ...data };
       d.querySelectorAll('[name]').forEach(el => { next[el.name] = read(el); });
-      if (flat) { next.number = Number(next.number); return next; }
+      if (flat) { next.number = Number(next.number); next.release_date = next.release_date || null; next.url = next.url || null; return next; }
       if (tab === 'semanas') return { number: row.number, content: next, visible: row.visible ?? true };
       if (tab === 'agenda') return { id: next.id, event_date: next.date, content: next, visible: row.visible ?? true };
       return { id: row.id, content: next };

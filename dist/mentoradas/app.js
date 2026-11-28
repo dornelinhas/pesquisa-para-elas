@@ -43,7 +43,7 @@ const views = {
     const w = currentWeek(), upcoming = D.events.filter(e => e.date && e.date >= today()).slice(0, 3);
     const progress = w ? weekProgress(w) : 0;
     return `<section class="hero mentee-hero"><div><div class="eyebrow">ESPAÇO DAS MENTORADAS · TURMA 2026</div><h1>Sua pesquisa começa com uma pergunta.</h1><p>Aqui você encontra o percurso, os encontros, os formulários e os materiais do programa.</p><div class="buttons"><a class="button yellow" href="#percurso">Acompanhar percurso</a>${link(D.classroom_url, 'Abrir Classroom', 'button outline')}</div></div><div class="hero-art" aria-hidden="true"><div class="orbit"><span class="star">✦</span><i class="dot"></i></div><span class="note">curiosidade · método · autoria</span></div></section>
-      <section class="card resource-hub"><div class="section-title"><div><div class="eyebrow">ACESSOS RÁPIDOS</div><h2>Links para acompanhar o programa</h2></div></div><div class="resource-links"><a class="button outline" href="https://chat.whatsapp.com/IuL0salo6ac716khbHSDmF" target="_blank" rel="noopener noreferrer">Grupo das mentoradas ↗</a><a class="button outline" href="https://drive.google.com/drive/folders/1iIV8o-tSJKhFzn-DjY3p-fTBe-U_f26w" target="_blank" rel="noopener noreferrer">Guias beta no Drive ↗</a><a class="button outline" href="https://drive.google.com/drive/folders/1iIV8o-tSJKhFzn-DjY3p-fTBe-U_f26w" target="_blank" rel="noopener noreferrer">Classroom / materiais ↗</a><a class="button yellow" href="https://forms.gle/U12xVoMArN36rUGD9" target="_blank" rel="noopener noreferrer">Formulário obrigatório 1 ↗</a>${D.calendar_url ? link(D.calendar_url,'Calendário do programa ↗','button outline') : '<span class="resource-pending">Calendário do programa · link não fornecido</span>'}</div><p class="muted">O link de Classroom informado abre a pasta do Drive. Quando houver um endereço próprio do Classroom, ele poderá ser substituído pelo painel.</p></section>
+      <section class="card resource-hub"><div class="section-title"><div><div class="eyebrow">ACESSOS RÁPIDOS</div><h2>Links para acompanhar o programa</h2></div></div><div class="resource-links"><a class="button outline" href="https://chat.whatsapp.com/IuL0salo6ac716khbHSDmF" target="_blank" rel="noopener noreferrer">Grupo das mentoradas ↗</a><a class="button outline" href="https://drive.google.com/drive/folders/1iIV8o-tSJKhFzn-DjY3p-fTBe-U_f26w" target="_blank" rel="noopener noreferrer">Guias beta no Drive ↗</a><a class="button outline" href="https://classroom.google.com/c/ODg5NDc2MjI2NTMz?cjc=6hjgjen7" target="_blank" rel="noopener noreferrer">Classroom ↗</a><a class="button yellow" href="#formularios">Formulários obrigatórios ↗</a>${D.calendar_url ? link(D.calendar_url,'Calendário do programa ↗','button outline') : '<span class="resource-pending">Calendário do programa · link não fornecido</span>'}</div></section>
       <section class="path-progress card" aria-label="Etapa prevista no calendário"><div class="progress-copy"><div><div class="eyebrow">ETAPA PREVISTA NO CALENDÁRIO</div><h2>${w ? 'Semana ' + Number(w.number) + ' de ' + D.weeks.length : 'Percurso do programa'}</h2><p>Esta indicação acompanha as datas do programa; não mede seu progresso individual.</p></div><strong>${progress}%</strong></div><div class="progress-track" role="progressbar" aria-label="Etapa prevista no calendário" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><span style="width:${progress}%"></span></div></section>
       <div class="section-title"><h2>Para agora</h2><a class="text-button" href="#diario">Abrir caderno de bordo</a></div><div class="grid two home-panels">${w ? weekCard(w) : '<article class="card"><h3>Semana atual</h3><p>Em breve.</p></article>'}<section class="card next-events"><div class="topline"><div><div class="eyebrow">PRÓXIMOS ENCONTROS</div><h3>Agenda do programa</h3></div><a class="text-button" href="#agenda">Ver agenda</a></div>${upcoming.map(eventRow).join('') || '<p class="mini-note">Nenhum encontro futuro está listado no momento.</p>'}</section></div>
       <div class="section-title"><h2>Acesso rápido</h2></div><div class="grid three"><a class="resource quick-link" href="#formularios"><span class="eyebrow">ACOMPANHAMENTO</span><h3>Formulários obrigatórios</h3><p>Veja o que já foi liberado e a data de cada etapa.</p></a><a class="resource quick-link" href="#materiais"><span class="eyebrow">BIBLIOTECA</span><h3>Materiais do programa</h3><p>Encontre anexos por semana e os guias disponíveis.</p></a><a class="resource quick-link" href="#mural"><span class="eyebrow">COMUNIDADE</span><h3>Mural de pesquisadoras</h3><p>Conheça os perfis que têm autorização de publicação.</p></a></div>`;
@@ -64,7 +64,7 @@ const views = {
   },
   formularios() {
     const forms = D.forms || [];
-    return `<div class="eyebrow">ACOMPANHAMENTO</div><h1>Formulários obrigatórios</h1><p class="muted">Confira a data de liberação de cada formulário. Os links aparecem nesta área quando estiverem disponíveis.</p><div class="notice purple"><b>Use somente os links oficiais publicados aqui.</b><p>Se um formulário ainda não tiver link, ele será indicado como “Em breve”.</p></div><div class="grid two">${forms.map(f => { const l = (D.form_links || []).find(x => Number(x.number) === Number(f.number) && x.audience === 'mentorada'); const released = f.date && f.date <= today() && !!l?.url; const dateReleased = f.date && f.date <= today(); return `<article class="card form-card"><div class="topline"><span class="pill ${released ? 'green' : 'gray'}">${released ? 'LIBERADO' : dateReleased ? 'LINK EM BREVE' : 'PRÓXIMA LIBERAÇÃO'}</span><strong>${date(f.date,{day:'2-digit',month:'2-digit',year:'numeric'})}</strong></div><h2>Formulário ${Number(f.number)}</h2><p>${released ? 'Você já pode responder.' : dateReleased ? 'A data chegou; o link será incluído pela equipe.' : 'O link ficará disponível na data indicada.'}</p>${released ? link(l.url,'Responder formulário','button small') : '<span class="mini-note">Em breve.</span>'}</article>`; }).join('') || '<p class="mini-note">Em breve.</p>'}</div>`;
+    return `<div class="eyebrow">ACOMPANHAMENTO</div><h1>Formulários obrigatórios</h1><p class="muted">A publicação é controlada pela equipe. A data, quando informada, é apenas uma previsão e não libera o formulário automaticamente.</p><div class="notice purple"><b>Use somente os links oficiais publicados aqui.</b><p>Quando a equipe publicar um formulário, o botão para responder aparece nesta área.</p></div><div class="grid two">${forms.map(f => { const l = (D.form_links || []).find(x => Number(x.number) === Number(f.number) && x.audience === 'mentorada' && x.published === true); const published = Boolean(l?.url); const planned = l?.release_date || f.date; return `<article class="card form-card"><div class="topline"><span class="pill ${published ? 'green' : 'gray'}">${published ? 'LIBERADO' : 'AINDA NÃO LIBERADO'}</span><strong>${planned ? 'Data prevista: ' + date(planned,{day:'2-digit',month:'2-digit',year:'numeric'}) : 'Data prevista a definir'}</strong></div><h2>Formulário ${Number(f.number)}</h2><p>${published ? 'O formulário está disponível para resposta.' : 'A equipe ainda não publicou este formulário.'}</p>${published ? link(l.url,'Responder formulário','button small') : '<span class="mini-note">Aguarde a publicação da equipe.</span>'}</article>`; }).join('') || '<p class="mini-note">Em breve.</p>'}</div>`;
   },
   materiais() {
     const q = fold(materialSearch);
@@ -122,16 +122,21 @@ document.addEventListener('click', event => {
   }
 });
 window.addEventListener('hashchange', () => { if (D) render(); });
-(async () => {
+async function loadPanel() {
+  const main = $('#main');
+  main.innerHTML = '<div class="loading" role="status">Preparando o seu percurso…</div>';
   try {
-    const response = await fetch('/api/content?area=mentorada');
-    if (response.status === 401) { location.href = '/entrar.html?area=mentorada'; return; }
-    if (!response.ok) throw new Error('content unavailable');
+    const response = await fetch('/api/content?area=mentorada', { cache: 'no-store', signal: AbortSignal.timeout(12000) });
+    if (!response.ok) throw new Error(response.status === 401 ? 'O conteúdo não foi liberado pelo servidor.' : 'O servidor não conseguiu carregar o conteúdo.');
     D = await response.json();
     if (!Array.isArray(D.weeks)) D.weeks = [];
     if (!Array.isArray(D.events)) D.events = [];
     render();
-  } catch {
-    $('#main').innerHTML = '<div class="empty"><h2>Não foi possível carregar o painel.</h2><p>Atualize a página ou volte em alguns minutos.</p></div>';
+  } catch (error) {
+    main.innerHTML = `<div class="empty load-error" role="alert"><h2>Não foi possível abrir o painel agora.</h2><p>${esc(error?.name === 'TimeoutError' ? 'A conexão demorou mais do que o esperado.' : 'Confira sua conexão e tente novamente.')}</p><button class="button small" type="button" data-retry-panel>Tentar novamente</button></div>`;
   }
-})();
+}
+document.addEventListener('click', event => {
+  if (event.target.closest('[data-retry-panel]')) loadPanel();
+});
+loadPanel();

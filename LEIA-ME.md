@@ -154,3 +154,13 @@ Catálogo público: scripts/mentor_catalog.json, dist/data.json e ppe_settings.c
 - O card “Fale com a equipe” foi removido; o botão de mensagem e a seção de próxima chamada permanecem.
 - A página Sobre deixou os passos mais evidentes como links e removeu a ilustração de livro desconectada da narrativa.
 - A área das mentoradas ganhou atalhos para grupo, guias, materiais e primeiro formulário usando os links fornecidos. O endereço de Classroom informado é uma pasta do Drive, por isso está identificado como acesso a materiais. O calendário fica pendente de um link próprio, se ainda não estiver configurado no conteúdo do programa.
+
+
+## Revisão de acesso, formulários e layout (28/11/2026)
+
+- O título público foi padronizado como **Pesquisa para Elas 2026**; os nomes “Espaço das mentoras” e “Espaço das mentoradas” continuam exclusivos dos painéis.
+- Os painéis abrem diretamente pelos links. A leitura do conteúdo compartilhado e dos arquivos vinculados fica acessível a quem tiver o link; operações de administração continuam exigindo a sessão de admin.
+- O endpoint público separa os dados das mentoradas das orientações específicas das mentoras e respeita as linhas visíveis/autorizadas no Supabase.
+- O Classroom das mentoradas usa a sala correta. O formulário 1 aparece como liberado, enquanto a data prevista e o botão de publicação são campos distintos no painel admin.
+- A migração aditiva `supabase/migrations/20261128_ppe_public_panels_and_form_publication.sql` adiciona o indicador `published` aos links, permite ausência de data prevista, autoriza leitura pública apenas dos formulários publicados, registra o Formulário 1 das mentoradas e atualiza o horário confirmado do Café com Pesquisa. Não recrie tabelas nem reaplique `schema.sql` ou `seed.sql`.
+- O painel admin continua protegido; nele, os perfis mantêm as verificações de autorização para publicar nome, bio e foto. A área de perfil agora mostra prévia de URL ou arquivo enviado e informa o resultado do salvamento.
