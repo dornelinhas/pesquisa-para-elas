@@ -10,3 +10,45 @@ iframe{width:100%;height:75vh;border:0;background:#fff}
 details{background:#fff;border:1px solid #cdc3d4;border-radius:10px;padding:10px 14px;margin-bottom:8px}summary{cursor:pointer;font-weight:600}
 form label{display:flex;flex-direction:column;gap:4px;margin:10px 0}textarea{min-height:70px}
 [hidden]{display:none!important}
+
+:root{--admin-purple:#6026a5;--admin-yellow:#ffd84d;--admin-lavender:#eee5fa;--admin-ink:#29252d}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.55}
+header{position:sticky;top:0;z-index:20;box-shadow:0 3px 16px #20112c24}
+nav button{min-height:40px}
+nav button:hover,button:hover{filter:brightness(.97)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #f4c542;outline-offset:2px}
+#dados{max-width:1120px}
+.people-intro{background:linear-gradient(125deg,#eee5fa,#fff8dd);border:1px solid #d5c7e5;border-radius:16px;padding:22px;margin:0 0 24px}
+.people-intro h1{font-size:1.75rem;margin:0 0 8px;color:#3d176f}
+.people-intro p{margin:0 0 9px;max-width:78ch}
+.people-intro .people-note{font-size:.92rem;color:#514b58}
+.people-group{margin:28px 0 40px}
+.people-group-head{display:flex;justify-content:space-between;align-items:end;gap:16px;margin-bottom:14px}
+.people-group-head h2{margin:0;color:#3d176f}
+.people-group-head p{margin:4px 0 0;color:#655e6c}
+.person-card{padding:0;overflow:hidden;border:1px solid #d8d0df;box-shadow:0 5px 18px #30174a0a}
+.person-card[open]{border-color:#a387c0}
+.person-card>summary{padding:15px 18px;display:flex;justify-content:space-between;gap:12px;align-items:center}
+.person-card>summary small{font-size:.82rem;font-weight:500;color:#655e6c}
+.person-card form{padding:4px 18px 18px;border-top:1px solid #eee8f3}
+.person-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+.person-fields .wide{grid-column:1/-1}
+.person-fields label,.person-flags label{font-weight:600;color:#3d176f}
+.person-fields input,.person-fields textarea{width:100%;min-height:42px}
+.person-fields textarea{min-height:88px}
+.person-fields .upload input{padding:8px;background:#f7f5f0}
+.person-flags{border-top:1px solid #e7dfec;padding-top:10px;margin-top:10px}
+.person-flags label{display:flex;align-items:flex-start;gap:10px;font-size:.94rem}
+.person-flags input{width:20px;height:20px;flex:none;accent-color:#6026a5}
+.person-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.person-actions button{min-height:42px}
+.person-actions button:last-child{border-color:#9b4a5c;color:#76253b}
+@media(max-width:760px){
+ header{position:static}
+ nav{overflow-x:auto;flex-wrap:nowrap;max-width:100%}
+ nav button,nav a{white-space:nowrap}
+ .people-group-head{align-items:flex-start;flex-direction:column}
+ .person-fields{grid-template-columns:1fr}
+ .person-fields .wide{grid-column:auto}
+ .person-card>summary{align-items:flex-start;flex-direction:column}
+}

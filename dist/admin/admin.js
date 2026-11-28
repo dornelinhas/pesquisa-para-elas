@@ -19,8 +19,10 @@ window.addEventListener('message', e => {
   doc = frame.contentDocument;
   doc.body.dataset.editando = '1';
   doc.querySelectorAll('[data-edit]').forEach(r => { r.contentEditable = 'true'; r.addEventListener('input', () => dirty.add(r.dataset.edit)); });
+  doc.querySelectorAll('[data-profile-managed]').forEach(r => { r.contentEditable = 'false'; r.setAttribute('aria-label', 'Perfis editados na aba Pessoas e murais do admin'); });
   doc.addEventListener('click', ev => {
     if (ev.target.closest('a,summary')) ev.preventDefault();
+    if (ev.target.closest('[data-profile-managed]')) { ev.preventDefault(); say('Edite estes perfis na aba “Pessoas e murais”.'); return; }
     selected?.classList.remove('editor-sel');
     selected = ev.target.closest('[data-edit] *');
     selected?.classList.add('editor-sel');
@@ -56,6 +58,7 @@ document.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => {
     dirty.add(main.dataset.edit); main.lastElementChild.scrollIntoView(); return say('Seção criada no fim da página.');
   }
   if (!selected) return say('Primeiro clique em algo na página.');
+  if (selected.closest('[data-profile-managed]')) return say('Edite estes perfis na aba “Pessoas e murais”.');
   const key = region();
   if (a === 'pai') { const p = selected.parentElement; if (p && !p.dataset.edit) pick(p); return; }
   if (a === 'subir' && selected.previousElementSibling) selected.previousElementSibling.before(selected);
@@ -92,6 +95,7 @@ $('#salvar-cores').onclick = () => run(() => api('/api/site', 'PUT', { slug: 'th
 
 /* ---------- dados dos painéis ---------- */
 const FIXED = ['number', 'id', 'updated_at', 'created_at'];
+const PEOPLE = { equipe: 'Equipe', mentora: 'Mentoras', mentorada: 'Mentoradas' };
 const NAMES = { title: 'Título', summary: 'Resumo', concept: 'Conceito', steps: 'Passos (um por linha)', delivery: 'Entrega', support: 'Como a mentora apoia', published: 'Liberada', date: 'Data (AAAA-MM-DD)', start: 'Início', end: 'Fim', time: 'Horário', speaker: 'Convidada', meeting_url: 'Link do encontro', url: 'Link', release_date: 'Data de liberação', audience: 'Público (mentora ou mentorada)', description: 'Descrição', classroom_url: 'Link do Classroom', mentors: 'Mural de mentoras' };
 function field(name, value) {
   const label = esc(NAMES[name] || name);
@@ -102,9 +106,92 @@ function field(name, value) {
   return `<label>${label}<textarea ${attr} rows="${String(text).length > 90 || type !== 'text' ? 5 : 1}">${esc(text)}</textarea></label>`;
 }
 const read = el => { const t = el.dataset.tipo, v = el.value; if (t === 'bool') return v === 'true'; if (t === 'list') return v.split('\n').map(x => x.trim()).filter(Boolean); if (t === 'json') return JSON.parse(v); if (t === 'num') return Number(v); return v === '' ? null : v; };
+
+function profileCard(row, open = false) {
+  const val = (key, fallback = '') => row[key] ?? fallback;
+  const check = (key, fallback) => (row[key] ?? fallback) ? ' checked' : '';
+  const areas = Array.isArray(row.areas) ? row.areas.join(', ') : '';
+  const publicStatus = row.public_authorized && row.visible ? 'Visível ao público' : 'Privado até autorização e publicação';
+  return `<details class="person-card"${open ? ' open' : ''} data-profile-card>
+    <summary><span>${esc(row.name || 'Novo perfil')}</span><small>${esc(publicStatus)} · ${esc(PEOPLE[row.audience])}</small></summary>
+    <form data-audience="${esc(row.audience)}" data-id="${esc(row.id)}">
+      <div class="person-fields">
+        <label>Nome<input name="name" maxlength="120" required value="${esc(val('name'))}"></label>
+        <label>Função ou vínculo<input name="role" maxlength="160" value="${esc(val('role'))}" placeholder="Ex.: Coordenação"></label>
+        <label>Área ou tema<input name="area" maxlength="200" value="${esc(val('area'))}" placeholder="Ex.: Ciências biológicas"></label>
+        <label class="wide">Áreas adicionais<textarea name="areas" rows="2" placeholder="Separe por vírgulas">${esc(areas)}</textarea></label>
+        <label class="wide">Mini bio<textarea name="bio" maxlength="2000" rows="4" placeholder="Apresente a pessoa em poucas linhas">${esc(val('bio'))}</textarea></label>
+        <label class="wide">Endereço da foto<input name="photo_url" maxlength="1000" value="${esc(val('photo_url'))}" placeholder="Envie uma foto ou cole um endereço https://"></label>
+        <label class="wide">Descrição da foto (texto alternativo)<input name="photo_alt" maxlength="240" value="${esc(val('photo_alt'))}" placeholder="Descreva a imagem para leitores de tela"></label>
+        <label class="upload">Enviar foto<input type="file" accept="image/png,image/jpeg,image/webp" data-profile-photo></label>
+        <label>Ordem no mural<input name="sort_order" type="number" min="0" step="1" value="${esc(val('sort_order', 0))}"></label>
+      </div>
+      <div class="person-flags">
+        <label><input name="public_authorized" type="checkbox"${check('public_authorized', false)}> Autorização de publicação registrada para nome, bio e foto</label>
+        <label><input name="visible" type="checkbox"${check('visible', false)}> Mostrar no site e no mural do grupo</label>
+      </div>
+      <div class="person-actions"><button class="forte" type="submit">Salvar perfil</button><button type="button" data-person-delete>Excluir perfil</button></div>
+    </form>
+  </details>`;
+}
+function newProfile(audience) {
+  const id = crypto.randomUUID();
+  const host = document.querySelector(`[data-people-list="${audience}"]`);
+  host.insertAdjacentHTML('afterbegin', profileCard({ id, audience, visible: false, public_authorized: false, sort_order: 0 }, true));
+  host.querySelector('input[name="name"]')?.focus();
+}
+function bindProfileCards() {
+  document.querySelectorAll('[data-profile-card] form').forEach(form => {
+    form.onsubmit = event => {
+      event.preventDefault();
+      const field = name => form.querySelector(`[name="${name}"]`);
+      const areas = field('areas').value.split(/[;,\\n]/).map(x => x.trim()).filter(Boolean);
+      const row = {
+        id: form.dataset.id,
+        audience: form.dataset.audience,
+        name: field('name').value.trim(),
+        role: field('role').value.trim() || null,
+        area: field('area').value.trim() || null,
+        areas,
+        bio: field('bio').value.trim() || null,
+        photo_url: field('photo_url').value.trim() || null,
+        photo_alt: field('photo_alt').value.trim() || null,
+        public_authorized: field('public_authorized').checked,
+        visible: field('visible').checked,
+        sort_order: Math.max(0, Number(field('sort_order').value) || 0)
+      };
+      if (row.photo_url && !row.photo_url.toLowerCase().startsWith('https://')) return say('A foto precisa usar um endereço seguro https://.');
+      if (row.photo_url && !row.photo_alt) return say('Descreva a foto para que ela seja acessível.');
+      if (row.visible && !row.public_authorized) return say('Marque a autorização antes de mostrar o perfil ao público.');
+      run(async () => { await api('/api/admin?tabela=pessoas', 'PUT', { row }); await showPeople(await api('/api/admin?tabela=pessoas')); }, 'Perfil salvo.');
+    };
+    form.querySelector('[data-person-delete]')?.addEventListener('click', () => {
+      if (!confirm('Excluir este perfil? Essa ação remove somente o card de perfil.')) return;
+      run(async () => { await api('/api/admin?tabela=pessoas', 'DELETE', { row: { id: form.dataset.id } }); await showPeople(await api('/api/admin?tabela=pessoas')); }, 'Perfil excluído.');
+    });
+    form.querySelector('[data-profile-photo]')?.addEventListener('change', event => run(async () => {
+      const file = event.target.files[0];
+      if (!file) return;
+      const alt = form.querySelector('[name="photo_alt"]');
+      if (!alt.value.trim()) alt.value = prompt('Descreva a foto (texto alternativo):', '') || '';
+      const { url } = await api('/api/admin?acao=foto', 'POST', { data: await shrink(file) });
+      form.querySelector('[name="photo_url"]').value = url;
+      event.target.value = '';
+    }, 'Foto enviada. Salve o perfil para aplicar.'));
+  });
+}
+async function showPeople(rows) {
+  const box = $('#dados');
+  const groups = Object.fromEntries(Object.keys(PEOPLE).map(a => [a, rows.filter(r => r.audience === a).sort((x,y) => (x.sort_order||0)-(y.sort_order||0)||String(x.name).localeCompare(String(y.name),'pt-BR'))]));
+  box.innerHTML = `<div class="people-intro"><h1>Pessoas e murais</h1><p>Edite os cards da equipe, das mentoras e das mentoradas aqui. Um perfil só aparece publicamente quando a autorização está marcada e a opção de exibição está ligada.</p><p class="people-note">Os 30 perfis de mentoras já existentes foram preservados para revisão nesta área. Como a autorização individual não estava registrada no painel, os perfis ficam privados até a equipe marcar a autorização.</p></div>${Object.entries(PEOPLE).map(([audience,title]) => `<section class="people-group"><div class="people-group-head"><div><h2>${esc(title)}</h2><p>${groups[audience].length ? `${groups[audience].length} perfis cadastrados` : 'Em breve: adicione perfis quando tiver os dados e a autorização.'}</p></div><button class="forte" type="button" data-profile-add="${audience}">Adicionar perfil</button></div><div data-people-list="${audience}">${groups[audience].map(row => profileCard(row)).join('')}</div></section>`).join('')}`;
+  box.querySelectorAll('[data-profile-add]').forEach(button => button.onclick = () => newProfile(button.dataset.profileAdd));
+  bindProfileCards();
+}
+
 async function showData(tab) {
   const box = $('#dados'); box.innerHTML = '';
   const rows = await api(`/api/admin?tabela=${tab}`);
+  if (tab === 'pessoas') return showPeople(rows);
   if (tab === 'propostas') { box.innerHTML = rows.map(r => `<details><summary>${esc(r.name)} · ${esc(r.kind)} · ${esc(r.created_at?.slice(0, 10))}</summary><p>${esc(r.email)}</p><p>${esc(r.message)}</p></details>`).join('') || '<p>Nenhuma proposta.</p>'; return; }
   if (tab === 'agenda') rows.push({ _novo: true, content: { id: 'evento-' + Date.now(), date: '', title: '', kind: 'Encontro', week: null, description: '', time: null, speaker: null, speaker_status: 'nao_se_aplica', theme: null, suggested_theme: null, meeting_url: null, recording_url: null, accept_interest: false } });
   if (tab === 'formularios') rows.push({ _novo: true, number: 1, audience: 'mentorada', release_date: '', url: '' });
@@ -131,7 +218,7 @@ document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => {
   const tab = b.dataset.aba;
   document.querySelectorAll('[data-aba]').forEach(x => x.classList.toggle('ativa', x === b));
   $('#site').hidden = tab !== 'site'; $('#dados').hidden = tab === 'site';
-  say(''); if (tab !== 'site') run(() => showData(tab));
+  say(''); if (tab === 'pessoas') run(async () => showPeople(await api('/api/admin?tabela=pessoas'))); else if (tab !== 'site') run(() => showData(tab));
 });
 (async () => {
   const { role } = await api('/api/session');

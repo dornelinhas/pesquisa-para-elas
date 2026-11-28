@@ -30,6 +30,7 @@ Tabelas:
 | ppe_weeks | Conteúdo e links de cada semana | Leitura das linhas visíveis |
 | ppe_events | Datas, tema, convidada, links e abertura para propostas | Leitura das linhas visíveis |
 | ppe_settings | Links gerais e informações do programa | Leitura do registro program |
+| ppe_profiles | Cards da equipe, mentoras e mentoradas | Leitura somente dos perfis autorizados e visíveis |
 | ppe_interests | Nome, e-mail e proposta de uma mentora | Inserção limitada; nenhuma leitura ou atualização |
 
 As tabelas usam RLS. Contribuições só entram com consentimento e status pending. Podem se referir a um evento futuro aberto ou a uma sugestão geral (event_id nulo). A restrição única de evento/e-mail evita cadastros repetidos. O formulário é uma manifestação não autenticada: o nome e o e-mail precisam ser verificados pela coordenação antes de confirmar uma convidada. As notificações são enviadas por uma automação do ChatGPT a cada hora, usando os conectores Supabase e Gmail. Isso depende de as conexões permanecerem ativas; não é um envio instantâneo pelo servidor Vercel.
@@ -124,3 +125,23 @@ Catálogo público: scripts/mentor_catalog.json, dist/data.json e ppe_settings.c
 - Contato para dúvidas e parcerias: o botão abre o aplicativo de e-mail endereçado a pesquisaparaelasoficial@gmail.com. A pessoa revisa e envia a mensagem manualmente.
 - Áreas protegidas das mentoras e mentoradas, Supabase e migrações não foram alterados. O painel ADM já edita semanas, agenda e links/formulários, que são usados nas duas áreas. A atualização integral de layout/conteúdo por blocos de todos os componentes dinâmicos ainda precisa ser definida e implementada em etapa separada, sem alterar o banco sem aprovação.
 - Pendências de conteúdo para a próxima atualização: logo isolada do Pesquisa para Elas em boa resolução; lista de nomes e cargos autorizados da equipe; data exata do simpósio final; links e materiais aprovados para as mentoradas; fotos, bios e autorizações de publicação das participantes, mentoras e equipe.
+
+
+## Atualização 28/11/2026 — perfis, painel das mentoradas e consentimento
+
+- Criada a tabela aditiva `public.ppe_profiles`; nenhuma tabela existente foi recriada e nenhum script `schema.sql` ou `seed.sql` foi reexecutado.
+- Os 30 perfis de mentoras que estavam no registro público do programa foram copiados para a nova tabela, preservando nome, área e mini bio. O campo antigo de mentoras foi removido do JSON público depois da cópia. Os dados continuam no novo registro, com autorização e visibilidade desativadas, até revisão individual no admin.
+- RLS permite leitura pública apenas quando `public_authorized = true` e `visible = true`. Inclusão, edição e exclusão são permitidas somente para a conta admin já definida no projeto. A API também exige sessão admin.
+- O admin agora tem a aba **Pessoas e murais**, com edição de nome, vínculo, área, mini bio, foto, descrição acessível, ordem, autorização, exibição, ocultação e exclusão confirmada. Upload usa o bucket público `site`; uma imagem só aparece após registro de autorização e ativação de exibição.
+- Equipe e mentoradas não receberam nomes, fotos ou bios inventados. Seus murais ficam como “Em breve” até a equipe incluir conteúdo autorizado.
+- A área das mentoradas aproveita o mesmo conjunto de semanas, eventos, materiais e links de formulários liberados pela API, com projeção sem as orientações exclusivas das mentoras. Acrescentei busca no percurso, filtros na agenda, caderno de bordo local no navegador e mural com dados autorizados. As anotações do caderno não são enviadas ao banco.
+- O menu público deixa `Pesquisa 2026` como edição corrente; o menu **Edições** contém apenas 2024 e 2025. O favicon e os cabeçalhos usam a identidade enviada pela coordenação.
+- Migração aplicada ao projeto conectado: `20261128053843_ppe_profiles_with_public_authorization`. Arquivo: `supabase/migrations/20261128053843_ppe_profiles_with_public_authorization.sql`.
+- Até marcar a autorização dos perfis existentes, o mural público não exibirá os 30 nomes. A equipe pode revisá-los e liberar cada perfil individualmente em `/admin`.
+
+### Conferência operacional
+
+- Tabela criada com 30 perfis migrados.
+- Nenhum perfil foi liberado ao público pela migração.
+- O registro legado `mentors` foi removido de `ppe_settings` depois de copiado; outros campos do programa foram preservados.
+- Acesso público à nova tabela é filtrado no banco por RLS; o endpoint da equipe não retorna campos além do perfil público.

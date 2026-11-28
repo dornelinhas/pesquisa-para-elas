@@ -5,6 +5,7 @@ const TABLES = {
   agenda: { t: 'ppe_events', order: 'event_date', id: ['id'] },
   geral: { t: 'ppe_settings', order: 'id', id: ['id'] },
   formularios: { t: 'ppe_form_links', order: 'number', id: ['number', 'audience'] },
+  pessoas: { t: 'ppe_profiles', order: 'audience.asc,sort_order.asc,name.asc', id: ['id'] },
   propostas: { t: 'ppe_interests', order: 'created_at.desc', id: ['id'], readOnly: true }
 };
 
@@ -32,12 +33,27 @@ export default async function handler(req, res) {
     return r.ok ? res.status(200).json(await r.json()) : fail();
   }
   if (cfg.readOnly) return res.status(405).json({ error: 'Somente leitura.' });
-  const row = req.body?.row;
+  let row = req.body?.row;
   if (!row || cfg.id.some(k => row[k] === undefined || row[k] === '')) return res.status(400).json({ error: 'Faltam campos.' });
+  if (cfg.t === 'ppe_profiles') {
+    if (!['equipe','mentora','mentorada'].includes(row.audience) || typeof row.name !== 'string' || row.name.trim().length < 2 || row.name.trim().length > 120) return res.status(400).json({ error: 'Informe a categoria e o nome do perfil.' });
+    if (typeof row.public_authorized !== 'boolean' || typeof row.visible !== 'boolean' || (row.visible && !row.public_authorized)) return res.status(400).json({ error: 'Registre a autorização antes de mostrar o perfil.' });
+    if (row.photo_url && !String(row.photo_url).toLowerCase().startsWith('https://')) return res.status(400).json({ error: 'A foto deve usar um endereço seguro https://.' });
+    if (row.photo_url && !String(row.photo_alt || '').trim()) return res.status(400).json({ error: 'Descreva a foto para acessibilidade.' });
+    if (String(row.bio || '').length > 2000 || String(row.photo_alt || '').length > 240) return res.status(400).json({ error: 'Um dos campos ultrapassou o limite de caracteres.' });
+    row = {
+      id: row.id, audience: row.audience, name: row.name.trim(),
+      role: String(row.role || '').trim() || null, area: String(row.area || '').trim() || null,
+      areas: Array.isArray(row.areas) ? row.areas.map(x => String(x).trim()).filter(Boolean).slice(0,20) : [],
+      bio: String(row.bio || '').trim() || null, photo_url: String(row.photo_url || '').trim() || null,
+      photo_alt: String(row.photo_alt || '').trim() || null, public_authorized: row.public_authorized,
+      visible: row.visible, sort_order: Math.max(0, Math.min(10000, Number(row.sort_order) || 0))
+    };
+  }
   const where = cfg.id.map(k => `${k}=eq.${encodeURIComponent(row[k])}`).join('&');
   let r;
   if (req.method === 'PUT') r = await fetch(`${url}/rest/v1/${cfg.t}?on_conflict=${cfg.id.join(',')}`, { method: 'POST', headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify(row) });
-  else if (req.method === 'DELETE' && ['agenda', 'formularios'].includes(req.query.tabela)) r = await fetch(`${url}/rest/v1/${cfg.t}?${where}`, { method: 'DELETE', headers });
+  else if (req.method === 'DELETE' && ['agenda', 'formularios', 'pessoas'].includes(req.query.tabela)) r = await fetch(`${url}/rest/v1/${cfg.t}?${where}`, { method: 'DELETE', headers });
   else return res.status(405).json({ error: 'Método não permitido.' });
   return r.ok ? res.status(200).json({ ok: true }) : fail();
 }

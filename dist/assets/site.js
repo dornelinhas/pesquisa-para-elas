@@ -52,4 +52,24 @@
     if (editing) window.parent.postMessage('pronta', location.origin);
   }
   apply();
+  const progress = document.createElement('div');
+  progress.className = 'reading-progress';
+  progress.setAttribute('aria-hidden', 'true');
+  progress.innerHTML = '<span></span>';
+  document.body.prepend(progress);
+  const updateProgress = () => {
+    const span = progress.firstElementChild;
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    span.style.width = (max > 0 ? Math.min(100, Math.max(0, window.scrollY / max * 100)) : 0) + '%';
+  };
+  window.addEventListener('scroll', updateProgress, { passive: true });
+  window.addEventListener('resize', updateProgress);
+  updateProgress();
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
+    const targets = document.querySelectorAll('#atualizacoes .update-card, #duvidas details');
+    const observer = new IntersectionObserver(entries => entries.forEach(entry => {
+      if (entry.isIntersecting) { entry.target.classList.add('is-visible'); observer.unobserve(entry.target); }
+    }), { threshold: 0.12 });
+    targets.forEach((target, index) => { target.classList.add('scroll-reveal'); target.style.transitionDelay = (Math.min(index, 4) * 55) + 'ms'; observer.observe(target); });
+  }
 })();

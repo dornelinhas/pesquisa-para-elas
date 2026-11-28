@@ -1,35 +1,87 @@
-// Painel das mentoradas: mesmo visual do painel das mentoras, só com conteúdo para elas
-let D, page = 'inicio';
+// Painel das mentoradas: percurso, materiais compartilhados, mural autorizado e anotações locais
+let D, page = 'inicio', weekSearch = '', materialSearch = '', eventSearch = '', eventKind = 'all', selectedNoteWeek = '';
 const $ = s => document.querySelector(s);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date());
-const date = (s, o = { day: '2-digit', month: 'short' }) => new Intl.DateTimeFormat('pt-BR', o).format(new Date(s + 'T12:00:00'));
-const url = s => { s = String(s || ''); if (s.startsWith('docs/')) s = '/api/file?p=' + encodeURIComponent(s.slice(5)); try { const u = new URL(s, location.href); return ['https:', 'http:'].includes(u.protocol) ? u.href : '#'; } catch { return '#'; } };
-const link = (u, label, cls = 'button outline small') => u ? `<a class="${cls}" href="${esc(url(u))}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>` : '';
-const current = () => D.weeks.find(w => w.start <= today() && today() <= w.end) || D.weeks.find(w => w.start > today()) || D.weeks[D.weeks.length - 1];
-const open_ = w => w.published || w.start <= today();
+const date = (s, o = { day:'2-digit', month:'short' }) => s ? new Intl.DateTimeFormat('pt-BR', { ...o, timeZone:'America/Fortaleza' }).format(new Date(s + 'T12:00:00')) : 'Data a confirmar';
+const safeURL = value => { try { const u = new URL(String(value || ''), location.href); return ['https:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } };
+const url = value => {
+  const s = String(value || '');
+  if (s.startsWith('docs/')) return '/api/file?p=' + encodeURIComponent(s.slice(5));
+  if (s.startsWith('/api/file?')) return s;
+  return safeURL(s) || '#';
+};
+const link = (u, label, cls = 'button outline small') => u && url(u) !== '#' ? `<a class="${cls}" href="${esc(url(u))}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>` : '';
+const currentWeek = () => D.weeks.find(w => w.start <= today() && today() <= w.end) || D.weeks.find(w => w.start > today()) || D.weeks[D.weeks.length - 1];
+const openWeek = w => w.published || (w.start && w.start <= today());
+const plainList = value => Array.isArray(value) ? value : value ? [value] : [];
 
 function weekCard(w) {
-  return `<article class="card"><div class="topline"><span class="pill ${open_(w) ? 'green' : 'gray'}">SEMANA ${w.number}</span><small>${date(w.start)} a ${date(w.end)}</small></div><h3>${esc(w.title)}</h3><p>${esc(open_(w) ? w.summary : 'Em breve.')}</p>${open_(w) ? `<button class="button small" data-week="${w.number}">Abrir semana</button>` : ''}</article>`;
+  const open = openWeek(w);
+  return `<article class="card week-card"><div class="topline"><span class="pill ${open ? 'green' : 'gray'}">SEMANA ${Number(w.number)}</span><small>${date(w.start)} a ${date(w.end)}</small></div><h3>${esc(w.title || 'Etapa de pesquisa')}</h3><p>${esc(open ? (w.summary || 'Etapa disponível no percurso.') : 'Em breve.')}</p>${open ? `<button class="button small" data-week="${Number(w.number)}">Ver atividade e materiais</button>` : '<span class="mini-note">Aguarde a liberação desta etapa.</span>'}</article>`;
 }
 function eventRow(e) {
-  return `<div class="event-row"><div class="date-tile"><strong>${date(e.date, { day: '2-digit' })}</strong><span>${date(e.date, { month: 'short' })}</span></div><div class="event-summary"><b>${esc(e.title)}</b><p>${esc(e.time || 'Horário a confirmar')}${e.speaker ? ' · ' + esc(e.speaker) : ''}</p>${link(e.meeting_url, 'Entrar no encontro')}</div></div>`;
+  const linkTo = e.meeting_url ? link(e.meeting_url, 'Abrir encontro', 'button small') : '';
+  return `<article class="event-row"><div class="date-tile"><strong>${date(e.date,{day:'2-digit'})}</strong><span>${date(e.date,{month:'short'})}</span></div><div class="event-summary"><b>${esc(e.title || 'Encontro')}</b><p>${esc(e.time || 'Horário a confirmar')}${e.speaker ? ' · ' + esc(e.speaker) : ''}</p>${linkTo}</div></article>`;
+}
+function profileCard(person) {
+  const photo = person.photo_url && safeURL(person.photo_url)
+    ? `<img class="mentee-profile-photo" src="${esc(safeURL(person.photo_url))}" alt="${esc(person.photo_alt || 'Foto de ' + person.name)}" loading="lazy" decoding="async">`
+    : '<div class="mentee-profile-placeholder" aria-hidden="true">✦</div>';
+  return `<article class="card mentee-profile-card">${photo}<div><h3>${esc(person.name)}</h3>${person.role ? `<p class="profile-role">${esc(person.role)}</p>` : ''}${person.area ? `<p class="profile-area">${esc(person.area)}</p>` : ''}${person.bio ? `<p>${esc(person.bio)}</p>` : ''}</div></article>`;
+}
+const noteKey = n => `ppe-mentorada-caderno-semana-${Number(n)}`;
+function savedNote(n) {
+  try { return JSON.parse(localStorage.getItem(noteKey(n)) || '{}'); } catch { return {}; }
+}
+function weekProgress(w) {
+  const index = Math.max(0, D.weeks.findIndex(x => x.number === w.number));
+  return Math.round(((index + 1) / Math.max(1, D.weeks.length)) * 100);
 }
 const views = {
   inicio() {
-    const w = current(), next = D.events.filter(e => e.date >= today()).slice(0, 4);
-    return `<section class="hero"><div><div class="eyebrow">ESPAÇO DAS MENTORADAS · TURMA 2026</div><h1>Sua jornada de pesquisa.<br>Um passo de cada <em>vez.</em></h1><p>Acompanhe as semanas, suas atividades e os próximos encontros.</p><div class="buttons"><a class="button yellow" href="#percurso">Ver o percurso</a>${link(D.classroom_url, 'Abrir Classroom')}</div></div><div class="hero-art" aria-hidden="true"><div class="orbit"><span class="star">✦</span><i class="dot"></i></div><span class="note">curiosidade · método · autoria</span></div></section><div class="section-title"><h2>Um olhar para agora</h2></div><div class="grid two">${weekCard(w)}<div class="card">${next.map(eventRow).join('') || '<p>Nenhum encontro futuro no calendário.</p>'}</div></div>`;
+    const w = currentWeek(), upcoming = D.events.filter(e => e.date && e.date >= today()).slice(0, 3);
+    const progress = w ? weekProgress(w) : 0;
+    return `<section class="hero mentee-hero"><div><div class="eyebrow">ESPAÇO DAS MENTORADAS · TURMA 2026</div><h1>Sua pesquisa começa com uma pergunta.</h1><p>Aqui você encontra o percurso, os encontros, os formulários e os materiais do programa.</p><div class="buttons"><a class="button yellow" href="#percurso">Acompanhar percurso</a>${link(D.classroom_url, 'Abrir Classroom', 'button outline')}</div></div><div class="hero-art" aria-hidden="true"><div class="orbit"><span class="star">✦</span><i class="dot"></i></div><span class="note">curiosidade · método · autoria</span></div></section>
+      <section class="path-progress card" aria-label="Etapa prevista no calendário"><div class="progress-copy"><div><div class="eyebrow">ETAPA PREVISTA NO CALENDÁRIO</div><h2>${w ? 'Semana ' + Number(w.number) + ' de ' + D.weeks.length : 'Percurso do programa'}</h2><p>Esta indicação acompanha as datas do programa; não mede seu progresso individual.</p></div><strong>${progress}%</strong></div><div class="progress-track" role="progressbar" aria-label="Etapa prevista no calendário" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><span style="width:${progress}%"></span></div></section>
+      <div class="section-title"><h2>Para agora</h2><a class="text-button" href="#diario">Abrir caderno de bordo</a></div><div class="grid two home-panels">${w ? weekCard(w) : '<article class="card"><h3>Semana atual</h3><p>Em breve.</p></article>'}<section class="card next-events"><div class="topline"><div><div class="eyebrow">PRÓXIMOS ENCONTROS</div><h3>Agenda do programa</h3></div><a class="text-button" href="#agenda">Ver agenda</a></div>${upcoming.map(eventRow).join('') || '<p class="mini-note">Nenhum encontro futuro está listado no momento.</p>'}</section></div>
+      <div class="section-title"><h2>Acesso rápido</h2></div><div class="grid three"><a class="resource quick-link" href="#formularios"><span class="eyebrow">ACOMPANHAMENTO</span><h3>Formulários obrigatórios</h3><p>Veja o que já foi liberado e a data de cada etapa.</p></a><a class="resource quick-link" href="#materiais"><span class="eyebrow">BIBLIOTECA</span><h3>Materiais do programa</h3><p>Encontre anexos por semana e os guias disponíveis.</p></a><a class="resource quick-link" href="#mural"><span class="eyebrow">COMUNIDADE</span><h3>Mural de pesquisadoras</h3><p>Conheça os perfis que têm autorização de publicação.</p></a></div>`;
   },
-  percurso() { return `<div class="eyebrow">15 SEMANAS</div><h1>Percurso das semanas</h1><div class="grid three">${D.weeks.map(weekCard).join('')}</div>`; },
-  agenda() { return `<div class="eyebrow">DATAS DO PROGRAMA</div><h1>Agenda de encontros</h1><div class="card">${D.events.map(eventRow).join('')}</div>`; },
+  percurso() {
+    const q = fold(weekSearch);
+    const weeks = D.weeks.filter(w => fold(`Semana ${w.number} ${w.title} ${w.summary}`).includes(q));
+    return `<div class="eyebrow">PERCURSO DO PROGRAMA</div><h1>Semanas de pesquisa</h1><p class="muted">As semanas são liberadas conforme o calendário. Abra uma etapa disponível para ver orientações e materiais.</p><div class="path-toolbar"><label class="search-label">Buscar no percurso<input id="week-search" class="search" type="search" value="${esc(weekSearch)}" placeholder="Título ou tema"></label><span class="results-count" aria-live="polite">${weeks.length} de ${D.weeks.length} semanas</span></div><div class="grid three">${weeks.map(weekCard).join('') || '<div class="empty">Nenhuma semana encontrada.</div>'}</div>`;
+  },
+  mural() {
+    const people = D.mentees || [];
+    return `<div class="eyebrow">COMUNIDADE · TURMA 2026</div><h1>Mural das pesquisadoras</h1><p class="muted">Este espaço reúne apenas perfis cuja autorização de publicação foi registrada pela equipe.</p>${people.length ? `<div class="grid three">${people.map(profileCard).join('')}</div>` : '<section class="card empty-profile"><div class="eyebrow">EM BREVE</div><h2>O mural está sendo preparado</h2><p>Os perfis serão exibidos quando houver informações e autorização registradas.</p></section>'}`;
+  },
+  agenda() {
+    const kinds = [...new Set(D.events.map(e => e.kind).filter(Boolean))].sort((a,b) => a.localeCompare(b,'pt-BR'));
+    const filtered = eventList();
+    return `<div class="eyebrow">DATAS DO PROGRAMA</div><h1>Agenda de encontros</h1><p class="muted">Consulte as datas e abra o link do encontro quando ele estiver disponível.</p><div class="agenda-controls"><label class="search-label">Buscar encontro<input id="event-search" class="search" type="search" value="${esc(eventSearch)}" placeholder="Nome, tema ou convidada"></label><label class="select-label">Tipo de encontro<select id="event-kind"><option value="all">Todos os tipos</option>${kinds.map(k => `<option value="${esc(k)}"${k===eventKind?' selected':''}>${esc(k)}</option>`).join('')}</select></label></div><p class="results-count" aria-live="polite">${filtered.length} encontros</p><div class="card agenda-list">${filtered.map(eventRow).join('') || '<p class="mini-note">Nenhum encontro corresponde à busca.</p>'}</div>`;
+  },
   formularios() {
-    return `<div class="eyebrow">ACOMPANHAMENTO</div><h1>Formulários das mentoradas</h1><div class="grid two">${(D.forms || []).map(f => { const l = D.form_links.find(x => x.number === f.number); return `<article class="card"><div class="topline"><span class="pill ${f.date <= today() ? 'green' : 'gray'}">${f.date <= today() ? 'DATA LIBERADA' : 'PRÓXIMA LIBERAÇÃO'}</span><strong>${date(f.date, { day: '2-digit', month: '2-digit', year: 'numeric' })}</strong></div><h2>Acompanhamento ${f.number}</h2>${l && f.date <= today() ? link(l.url, 'Responder formulário', 'button small') : '<p class="mini-note">Link em breve.</p>'}</article>`; }).join('')}</div>`;
+    const forms = D.forms || [];
+    return `<div class="eyebrow">ACOMPANHAMENTO</div><h1>Formulários obrigatórios</h1><p class="muted">Confira a data de liberação de cada formulário. Os links aparecem nesta área quando estiverem disponíveis.</p><div class="notice purple"><b>Use somente os links oficiais publicados aqui.</b><p>Se um formulário ainda não tiver link, ele será indicado como “Em breve”.</p></div><div class="grid two">${forms.map(f => { const l = (D.form_links || []).find(x => Number(x.number) === Number(f.number) && x.audience === 'mentorada'); const released = f.date && f.date <= today() && !!l?.url; const dateReleased = f.date && f.date <= today(); return `<article class="card form-card"><div class="topline"><span class="pill ${released ? 'green' : 'gray'}">${released ? 'LIBERADO' : dateReleased ? 'LINK EM BREVE' : 'PRÓXIMA LIBERAÇÃO'}</span><strong>${date(f.date,{day:'2-digit',month:'2-digit',year:'numeric'})}</strong></div><h2>Formulário ${Number(f.number)}</h2><p>${released ? 'Você já pode responder.' : dateReleased ? 'A data chegou; o link será incluído pela equipe.' : 'O link ficará disponível na data indicada.'}</p>${released ? link(l.url,'Responder formulário','button small') : '<span class="mini-note">Em breve.</span>'}</article>`; }).join('') || '<p class="mini-note">Em breve.</p>'}</div>`;
   },
   materiais() {
-    return `<div class="eyebrow">PARA ESTUDAR</div><h1>Materiais do programa</h1><div class="grid three">${D.weeks.filter(w => w.files && open_(w)).map(w => `<div class="resource"><div class="eyebrow">SEMANA ${w.number}</div><h3>${esc(w.title)}</h3>${w.files.map(f => link(f.url, f.label)).join('')}</div>`).join('') || '<p>Em breve.</p>'}</div><div class="section-title"><h2>Biblioteca de guias</h2></div><div class="grid three">${(D.guide_catalog || []).map(g => `<article class="resource"><h3>${esc(g.title)}</h3>${link(g.url, 'Abrir guia no Drive')}</article>`).join('')}</div>`;
+    const q = fold(materialSearch);
+    const weeks = D.weeks.filter(w => openWeek(w) && (w.files || []).length && fold(`Semana ${w.number} ${w.title} ${(w.files || []).map(f => f.label).join(' ')}`).includes(q));
+    const guides = (D.guide_catalog || []).filter(g => fold(g.title).includes(q));
+    return `<div class="eyebrow">PARA ESTUDAR</div><h1>Materiais do programa</h1><p class="muted">Os anexos oficiais ficam organizados por semana. Os guias abaixo seguem os links de referência já cadastrados.</p><label class="search-label materials-search">Buscar material<input id="material-search" class="search" type="search" value="${esc(materialSearch)}" placeholder="Semana, título ou guia"></label><div class="grid three">${weeks.map(w => `<article class="resource"><div class="eyebrow">SEMANA ${Number(w.number)}</div><h3>${esc(w.title)}</h3>${(w.files || []).map(f => link(f.url,f.label)).join('')}</article>`).join('') || '<p class="mini-note">Nenhum material corresponde à busca ou está liberado ainda.</p>'}</div><div class="section-title"><h2>Biblioteca de guias</h2></div><div class="grid three">${guides.map(g => `<article class="resource"><h3>${esc(g.title)}</h3>${link(g.url,'Abrir guia no Drive')}</article>`).join('') || '<p class="mini-note">Nenhum guia corresponde à busca.</p>'}</div>`;
+  },
+  diario() {
+    const w = D.weeks.find(x => Number(x.number) === Number(selectedNoteWeek)) || currentWeek();
+    if (!w) return '<div class="eyebrow">CADERNO DE BORDO</div><h1>Anotações de pesquisa</h1><p class="muted">Em breve.</p>';
+    selectedNoteWeek = String(w.number);
+    const note = savedNote(w.number);
+    return `<div class="eyebrow">CADERNO DE BORDO</div><h1>Anotações de pesquisa</h1><p class="muted">Use este espaço para guardar ideias e dúvidas. As anotações ficam somente neste navegador e neste dispositivo; não são enviadas ao programa.</p><div class="diary-toolbar"><label class="select-label">Semana<select id="diary-week">${D.weeks.map(x => `<option value="${Number(x.number)}"${Number(x.number)===Number(w.number)?' selected':''}>Semana ${Number(x.number)} · ${esc(x.title || 'Pesquisa')}</option>`).join('')}</select></label><span class="pill gray">PRIVADO NESTE DISPOSITIVO</span></div><section class="card diary-card"><label>O que descobri ou entendi?<textarea data-note="discovery" rows="4" maxlength="4000">${esc(note.discovery)}</textarea></label><label>Que dúvida ou pergunta apareceu?<textarea data-note="question" rows="4" maxlength="4000">${esc(note.question)}</textarea></label><label>Qual pode ser meu próximo passo?<textarea data-note="next" rows="4" maxlength="4000">${esc(note.next)}</textarea></label><div class="buttons"><button class="button" data-action="save-note">Salvar anotações</button><button class="button outline" data-action="clear-note">Apagar desta semana</button></div><p id="diary-status" class="mini-note" role="status" aria-live="polite"></p></section>`;
   }
 };
-const labels = { inicio: 'Visão geral', percurso: 'Percurso das semanas', agenda: 'Agenda de encontros', formularios: 'Formulários obrigatórios', materiais: 'Materiais do programa' };
+const labels = { inicio:'Visão geral', percurso:'Percurso das semanas', mural:'Mural das pesquisadoras', agenda:'Agenda de encontros', formularios:'Formulários obrigatórios', materiais:'Materiais do programa', diario:'Caderno de bordo' };
+const fold = value => String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('pt-BR');
+const eventList = () => (D.events || []).filter(e => (eventKind === 'all' || e.kind === eventKind) && fold(`${e.title} ${e.theme} ${e.speaker} ${e.kind}`).includes(fold(eventSearch)));
 function render() {
   page = location.hash.slice(1); if (!views[page]) page = 'inicio';
   $('#breadcrumb').textContent = labels[page];
@@ -37,21 +89,48 @@ function render() {
   $('#main').innerHTML = views[page]();
 }
 function detail(w) {
-  const block = (t, c) => c ? `<section class="detail-block"><h3>${t}</h3>${Array.isArray(c) ? `<ol>${c.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : `<p style="white-space:pre-line">${esc(c)}</p>`}</section>` : '';
-  return `<div class="eyebrow">SEMANA ${w.number}</div><h2 id="dialog-title" class="dialog-title">${esc(w.title)}</h2>${block('Sobre esta semana', w.summary)}${block('Entenda a ideia', w.concept)}${block('Passo a passo', w.steps)}${block('O que entregar', w.delivery)}${block('Material de apoio', w.publication?.support)}<div class="buttons">${(w.files || []).map(f => link(f.url, f.label)).join('')}${link(w.classroom_url || D.classroom_url, 'Entregar no Classroom', 'button small')}</div>`;
+  const block = (title, content) => !content || (Array.isArray(content) && !content.length) ? '' : `<section class="detail-block"><h3>${title}</h3>${Array.isArray(content) ? `<ol>${content.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : `<p style="white-space:pre-line">${esc(content)}</p>`}</section>`;
+  return `<div class="eyebrow">SEMANA ${Number(w.number)}</div><h2 id="dialog-title" class="dialog-title">${esc(w.title || 'Etapa de pesquisa')}</h2>${block('Sobre esta semana',w.summary)}${block('Entenda a ideia',w.concept)}${block('Passo a passo',w.steps)}${block('O que entregar',w.delivery)}${block('Material de apoio',w.publication?.support)}<div class="buttons">${(w.files || []).map(f => link(f.url,f.label)).join('')}${link(w.classroom_url || D.classroom_url,'Entregar no Classroom','button small')}</div>`;
 }
-document.addEventListener('click', e => {
-  if (e.target.closest('.close')) return $('#dialog').close();
-  const w = e.target.closest('[data-week]');
-  if (w) { $('#dialog-content').innerHTML = detail(D.weeks.find(x => x.number === +w.dataset.week)); $('#dialog').showModal(); }
-  if (e.target.closest('[data-action="classroom"]') && D?.classroom_url) window.open(url(D.classroom_url), '_blank', 'noopener');
+function refreshSearch(id) { if (!D) return; const before = id ? document.getElementById(id) : null; const caret = before && typeof before.selectionStart === 'number' ? before.selectionStart : null; render(); const after = id ? document.getElementById(id) : null; if (after) { after.focus(); if (caret !== null) after.setSelectionRange(caret, caret); } }
+document.addEventListener('input', event => {
+  if (event.target.id === 'week-search') { weekSearch = event.target.value; refreshSearch('week-search'); }
+  if (event.target.id === 'material-search') { materialSearch = event.target.value; refreshSearch('material-search'); }
+  if (event.target.id === 'event-search') { eventSearch = event.target.value; refreshSearch('event-search'); }
 });
-window.addEventListener('hashchange', () => { if (D) { render(); window.scrollTo(0, 0); } });
+document.addEventListener('change', event => {
+  if (event.target.id === 'event-kind') { eventKind = event.target.value; refreshSearch('event-kind'); }
+  if (event.target.id === 'diary-week') { selectedNoteWeek = event.target.value; render(); }
+});
+document.addEventListener('click', event => {
+  if (event.target.closest('.close')) return $('#dialog').close();
+  const w = event.target.closest('[data-week]');
+  if (w) { const selected = D.weeks.find(x => Number(x.number) === Number(w.dataset.week)); if (selected) { $('#dialog-content').innerHTML = detail(selected); $('#dialog').showModal(); } }
+  if (event.target.closest('[data-action="classroom"]') && D?.classroom_url) window.open(url(D.classroom_url),'_blank','noopener');
+  if (event.target.closest('[data-action="save-note"]')) {
+    const week = D.weeks.find(x => Number(x.number) === Number(selectedNoteWeek));
+    if (!week) return;
+    const data = Object.fromEntries([...document.querySelectorAll('[data-note]')].map(el => [el.dataset.note, el.value]));
+    try { localStorage.setItem(noteKey(week.number), JSON.stringify(data)); $('#diary-status').textContent = 'Anotações salvas somente neste navegador.'; }
+    catch { $('#diary-status').textContent = 'Não foi possível salvar neste navegador. Verifique o espaço disponível.'; }
+  }
+  if (event.target.closest('[data-action="clear-note"]')) {
+    const week = D.weeks.find(x => Number(x.number) === Number(selectedNoteWeek));
+    if (!week || !confirm('Apagar as anotações salvas para esta semana neste navegador?')) return;
+    try { localStorage.removeItem(noteKey(week.number)); render(); } catch { $('#diary-status').textContent = 'Não foi possível apagar as anotações.'; }
+  }
+});
+window.addEventListener('hashchange', () => { if (D) render(); });
 (async () => {
   try {
-    const r = await fetch('/api/content?area=mentorada');
-    if (r.status === 401) { location.href = '/entrar.html?area=mentorada'; return; }
-    if (!r.ok) throw new Error();
-    D = await r.json(); render();
-  } catch { $('#main').innerHTML = '<div class="empty">Não foi possível carregar. Atualize a página.</div>'; }
+    const response = await fetch('/api/content?area=mentorada');
+    if (response.status === 401) { location.href = '/entrar.html?area=mentorada'; return; }
+    if (!response.ok) throw new Error('content unavailable');
+    D = await response.json();
+    if (!Array.isArray(D.weeks)) D.weeks = [];
+    if (!Array.isArray(D.events)) D.events = [];
+    render();
+  } catch {
+    $('#main').innerHTML = '<div class="empty"><h2>Não foi possível carregar o painel.</h2><p>Atualize a página ou volte em alguns minutos.</p></div>';
+  }
 })();
