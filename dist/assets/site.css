@@ -299,10 +299,10 @@ html.acess-contraste a{color:#1a0080!important;text-decoration:underline!importa
 @media(max-width:700px){.science-metrics,.edicao-metricas{grid-template-columns:1fr}.science-metric{box-shadow:3px 3px 0 rgb(var(--on-surface,41 37 45))}.edicao-metricas>div{padding:.85rem}}
 
 /* Sobre: cards de dados coloridos e etapas com estado interativo visível */
-.sobre-trilha .trilha-passo:nth-child(4n + 1){background:#fff1b8}
-.sobre-trilha .trilha-passo:nth-child(4n + 2){background:#e8def8}
-.sobre-trilha .trilha-passo:nth-child(4n + 3){background:#dff3ea}
-.sobre-trilha .trilha-passo:nth-child(4n){background:#f8dfeb}
+.sobre-trilha li:nth-child(4n + 1) .trilha-passo{background:#fff1b8}
+.sobre-trilha li:nth-child(4n + 2) .trilha-passo{background:#e8def8}
+.sobre-trilha li:nth-child(4n + 3) .trilha-passo{background:#dff3ea}
+.sobre-trilha li:nth-child(4n) .trilha-passo{background:#f8dfeb}
 .sobre-trilha .trilha-passo:hover,.sobre-trilha .trilha-passo:focus-visible,.sobre-trilha .trilha-passo.is-active{background:#f4c542}
 .sobre-etapa{box-shadow:4px 4px 0 rgb(var(--on-surface,41 37 45));transition:transform .18s ease,box-shadow .18s ease}
 .sobre-etapa:nth-child(4n + 1){background:#fff8dc}
