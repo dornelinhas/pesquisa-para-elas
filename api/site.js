@@ -1,6 +1,6 @@
 // Textos, fotos e cores editados no /admin
 import { env, session, sameOrigin } from './_lib.js';
-const SLUG = /^(index|pesquisa-2026|edicao-2024|edicao-2025|mural-2024|mural-2025|mural-2026|equipe|sobre|parceiros|header|footer|theme|conteudos|links)$/;
+const SLUG = /^(index|pesquisa-2026|edicao-2024|edicao-2025|mural-2024|mural-2025|mural-2026|equipe|sobre|parceiros|eventos|header|footer|theme|conteudos|links)$/;
 // Blocos estruturados (conteudos, links): só texto simples, com limites de tamanho
 const deep = (v, d = 0) => {
   if (d > 4) return null;

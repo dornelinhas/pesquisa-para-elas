@@ -47,6 +47,12 @@
         Object.entries(saved.theme || {}).forEach(([k, v]) => document.documentElement.style.setProperty('--' + k, rgb(v)));
       }
     } catch { /* sem banco: mostra o conteúdo original */ }
+    const menu = $('#menu');
+    if (menu && !menu.querySelector('a[href="/eventos.html"]')) {
+      const link = document.createElement('a'); link.href = '/eventos.html'; link.dataset.nav = ''; link.className = 'font-label text-label-lg hover:text-primary'; link.textContent = 'Eventos';
+      const edicoes = menu.querySelector('#edicoes');
+      if (edicoes) edicoes.before(link); else menu.appendChild(link);
+    }
     markNav();
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
     if (editing) window.parent.postMessage('pronta', location.origin);
