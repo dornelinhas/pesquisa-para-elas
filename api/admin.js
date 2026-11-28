@@ -59,6 +59,18 @@ export default async function handler(req, res) {
       visible: row.visible, sort_order: Math.max(0, Math.min(10000, Number(row.sort_order) || 0))
     };
   }
+  if (cfg.t === 'ppe_events') {
+    if (!row.content || typeof row.content !== 'object' || Array.isArray(row.content)) return res.status(400).json({ error: 'Confira os dados do evento.' });
+    const content = { ...row.content };
+    const audience = content.audience || 'todas';
+    if (!['publico', 'todas', 'mentora', 'mentorada'].includes(audience)) return res.status(400).json({ error: 'Escolha onde o evento será divulgado.' });
+    content.audience = audience;
+    const eventDate = row.event_date == null || row.event_date === '' ? null : String(row.event_date);
+    if (eventDate && !/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) return res.status(400).json({ error: 'Informe a data do evento no formato AAAA-MM-DD.' });
+    const meetingUrl = String(content.meeting_url || '').trim();
+    if (meetingUrl && !/^https:\/\//i.test(meetingUrl)) return res.status(400).json({ error: 'O link do encontro precisa começar com https://.' });
+    row = { id: row.id, event_date: eventDate, content, visible: row.visible !== false };
+  }
   const where = cfg.id.map(k => `${k}=eq.${encodeURIComponent(row[k])}`).join('&');
   let r;
   if (req.method === 'PUT') r = await fetch(`${url}/rest/v1/${cfg.t}?on_conflict=${cfg.id.join(',')}`, { method: 'POST', headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify(row) });
