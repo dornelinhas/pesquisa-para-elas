@@ -112,3 +112,15 @@ Catálogo público: scripts/mentor_catalog.json, dist/data.json e ppe_settings.c
 - Banco: executar uma vez `supabase/site_admin.sql`. Passo a passo em `COMO-PUBLICAR.md`.
 - As políticas de leitura antigas das tabelas ppe_ não foram alteradas: quem tiver a chave publicável (que o site não envia ao navegador) ainda lê esses dados direto no Supabase.
 - `Painel_Mentoras_PREVIA.html` é uma prévia antiga e não é publicada.
+
+
+## Melhorias visuais e editoriais — branch de revisão (28/11/2026)
+
+- Prévia em branch separada: identidade ajustada à opção “Principal” recebida na folha de referências; logo oficial do STEM aplicado no cabeçalho. O arquivo enviado contém apenas o logo do STEM; a logo isolada do Pesquisa para Elas ainda precisa ser enviada para substituir o nome tipográfico atual.
+- Página inicial: caderno reorganizado para evitar cortes, cards coloridos, novidades com as publicações 2024 e 2025 e a matéria do blog publicada em 9/10/2025. A chamada de inscrições 2026 foi removida da lista de novidades, pois está encerrada.
+- Sobre: ilustração do caderno em layout responsivo, objetivos e áreas em cartões coloridos e indicação de um dado histórico do Ipea com contexto e link da fonte.
+- Pesquisa 2026: cartões do andamento com cores diferenciadas e simpósio indicado para fevereiro de 2027; dia e horário exatos permanecem pendentes de confirmação.
+- Publicações: 2024 ligada à página da Amplla Editora; a editora da publicação 2025 aparece como Wissen Editora (não “Wise”), conforme o catálogo oficial.
+- Contato para dúvidas e parcerias: o botão abre o aplicativo de e-mail endereçado a pesquisaparaelasoficial@gmail.com. A pessoa revisa e envia a mensagem manualmente.
+- Áreas protegidas das mentoras e mentoradas, Supabase e migrações não foram alterados. O painel ADM já edita semanas, agenda e links/formulários, que são usados nas duas áreas. A atualização integral de layout/conteúdo por blocos de todos os componentes dinâmicos ainda precisa ser definida e implementada em etapa separada, sem alterar o banco sem aprovação.
+- Pendências de conteúdo para a próxima atualização: logo isolada do Pesquisa para Elas em boa resolução; lista de nomes e cargos autorizados da equipe; data exata do simpósio final; links e materiais aprovados para as mentoradas; fotos, bios e autorizações de publicação das participantes, mentoras e equipe.
