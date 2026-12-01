@@ -205,3 +205,8 @@ Catálogo público: scripts/mentor_catalog.json, dist/data.json e ppe_settings.c
 - Adicionada a coluna `close_date` e uma política de leitura que disponibiliza o link apenas entre as datas configuradas. A migração aditiva está em `supabase/migrations/202612010001_form_publication_windows.sql`.
 - O Formulário 2 foi configurado separadamente para mentoras e mentoradas, usando o link informado pela coordenação. O período pode ser ajustado no admin.
 - Os painéis mostram a data final de resposta quando ela é configurada. As entregas continuam sendo feitas no Classroom.
+
+
+## Atualização de 30/11/2026 — confirmação de salvamento no admin
+
+As rotas de edição do admin agora exigem confirmação do Supabase antes de informar que uma alteração foi salva. Isso vale para formulários separados por público, semanas e atividades, agenda, materiais e links, textos dos painéis, perfis e páginas do site. Após cada gravação, a API confere a linha devolvida pelo banco e faz uma releitura autenticada. Se o banco não confirmar a gravação ou a releitura, a interface mostra erro em vez de indicar sucesso. Exclusões e restaurações também são conferidas após a ação. A atualização não exige migração nem altera registros automaticamente.

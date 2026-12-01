@@ -81,9 +81,48 @@ export default async function handler(req, res) {
     row = { id: row.id, event_date: eventDate, content, visible: row.visible !== false };
   }
   const where = cfg.id.map(k => `${k}=eq.${encodeURIComponent(row[k])}`).join('&');
+  const readBack = async () => {
+    const check = await fetch(`${url}/rest/v1/${cfg.t}?select=*&${where}`, {
+      headers, signal: AbortSignal.timeout(7000)
+    });
+    if (!check.ok) return null;
+    try { return await check.json(); } catch { return null; }
+  };
+  const same = (expected, actual) => {
+    if (expected === actual) return true;
+    if (expected === null || actual === null || typeof expected !== typeof actual) return false;
+    if (Array.isArray(expected)) return Array.isArray(actual) && expected.length === actual.length && expected.every((v, i) => same(v, actual[i]));
+    if (typeof expected === 'object') return !Array.isArray(actual) && Object.keys(expected).every(k => same(expected[k], actual[k]));
+    return false;
+  };
   let r;
-  if (req.method === 'PUT') r = await fetch(`${url}/rest/v1/${cfg.t}?on_conflict=${cfg.id.join(',')}`, { method: 'POST', headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify(row) });
-  else if (req.method === 'DELETE' && ['agenda', 'formularios', 'pessoas'].includes(req.query.tabela)) r = await fetch(`${url}/rest/v1/${cfg.t}?${where}`, { method: 'DELETE', headers });
-  else return res.status(405).json({ error: 'Método não permitido.' });
-  return r.ok ? res.status(200).json({ ok: true }) : fail(r);
+  if (req.method === 'PUT') {
+    r = await fetch(`${url}/rest/v1/${cfg.t}?on_conflict=${cfg.id.join(',')}`, {
+      method: 'POST',
+      headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=representation' },
+      body: JSON.stringify(row),
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!r.ok) return fail(r);
+    let returned;
+    try { returned = await r.json(); } catch { returned = null; }
+    if (!Array.isArray(returned) || returned.length !== 1 || !same(row, returned[0])) {
+      return res.status(502).json({ error: 'O Supabase não confirmou a gravação. Confira se você entrou como ADM e tente novamente.' });
+    }
+    const saved = await readBack();
+    if (!Array.isArray(saved) || saved.length !== 1 || !same(row, saved[0])) {
+      return res.status(502).json({ error: 'A alteração não foi confirmada na releitura do Supabase. Nada foi sinalizado como salvo; recarregue e tente novamente.' });
+    }
+    return res.status(200).json({ ok: true, row: saved[0] });
+  }
+  if (req.method === 'DELETE' && ['agenda', 'formularios', 'pessoas'].includes(req.query.tabela)) {
+    r = await fetch(`${url}/rest/v1/${cfg.t}?${where}`, { method: 'DELETE', headers, signal: AbortSignal.timeout(10000) });
+    if (!r.ok) return fail(r);
+    const remaining = await readBack();
+    if (!Array.isArray(remaining) || remaining.length !== 0) {
+      return res.status(502).json({ error: 'O Supabase não confirmou a exclusão. Recarregue a lista antes de tentar novamente.' });
+    }
+    return res.status(200).json({ ok: true });
+  }
+  return res.status(405).json({ error: 'Método não permitido.' });
 }
