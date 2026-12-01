@@ -195,3 +195,13 @@ Catálogo público: scripts/mentor_catalog.json, dist/data.json e ppe_settings.c
 - Segurança: a API aceita apenas texto nos blocos e links (sem HTML), com limites de tamanho.
 - Pendências: domínio próprio (ex.: pesquisaparaelas.org.br) e nome do projeto na Vercel são configurados no painel da Vercel, não no código; o campo "Endereço do site" só guarda o valor. Painel das mentoras: o nome do projeto na Vercel ainda contém "mentoras" no endereço. Não identifiquei a tela exata que aparece como "mentoras" na página inicial; se puder enviar uma captura, corrijo.
 - Aplicar as migrações de formulários e do Café no Supabase, se ainda não estiverem aplicadas.
+
+
+## Atualização de 1º de dezembro de 2026
+
+- Adicionada a seção FAQ ao painel das mentoras. As respostas podem ser editadas no admin em **Textos dos painéis → FAQ das mentoras**.
+- Incluído um guia de conversa para as semanas 1 a 15, baseado nas orientações já cadastradas para cada semana.
+- O admin agora separa formulários por público, mostra estado, data de liberação e data de encerramento e permite salvar rascunhos sem link.
+- Adicionada a coluna `close_date` e uma política de leitura que disponibiliza o link apenas entre as datas configuradas. A migração aditiva está em `supabase/migrations/202612010001_form_publication_windows.sql`.
+- O Formulário 2 foi configurado separadamente para mentoras e mentoradas, usando o link informado pela coordenação. O período pode ser ajustado no admin.
+- Os painéis mostram a data final de resposta quando ela é configurada. As entregas continuam sendo feitas no Classroom.

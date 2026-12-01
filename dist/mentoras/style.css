@@ -77,3 +77,6 @@
 
 /* Revisão final: estatísticas que quebram em telas médias */
 .stats{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+
+/* FAQ e guia de conversa semanal */
+.faq-answers{align-items:start;margin-top:22px}.faq-item{padding:0;overflow:hidden}.faq-item summary,.faq-week summary{cursor:pointer;padding:18px 20px;font-weight:700;color:var(--purple);list-style:none}.faq-item summary::-webkit-details-marker,.faq-week summary::-webkit-details-marker{display:none}.faq-item summary::after,.faq-week summary::after{content:'+';float:right;color:var(--purple);font-size:1.2rem}.faq-item[open] summary::after,.faq-week[open] summary::after{content:'−'}.faq-item p,.faq-week p{padding:0 20px 18px;margin:0}.faq-week-section{margin-top:42px}.faq-week-section h2{margin:.35rem 0}.faq-week{padding:0;overflow:hidden}.faq-week b{color:var(--ink)}
