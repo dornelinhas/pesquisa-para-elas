@@ -43,14 +43,51 @@ export default async function handler(req, res) {
   const slug = String(req.body?.slug || '');
   if (!SLUG.test(slug)) return res.status(400).json({ error: 'Página inválida.' });
   const headers = { apikey: key, Authorization: `Bearer ${s.token}`, 'Content-Type': 'application/json' };
-  let r;
-  if (req.method === 'DELETE') r = await fetch(`${url}/rest/v1/ppe_site?slug=eq.${slug}`, { method: 'DELETE', headers });
-  else {
-    const c = req.body.content || {};
-    const content = ['conteudos', 'links'].includes(slug) ? deep(c) : slug === 'theme'
-      ? Object.fromEntries(Object.entries(c).filter(([k, v]) => /^[a-z-]+$/.test(k) && /^#[0-9a-f]{6}$/i.test(v)))
-      : { html: clean(c.html || '') };
-    r = await fetch(`${url}/rest/v1/ppe_site?on_conflict=slug`, { method: 'POST', headers: { ...headers, Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ slug, content, updated_at: new Date().toISOString() }) });
+  const readBack = async () => {
+    const check = await fetch(`${url}/rest/v1/ppe_site?select=slug,content&slug=eq.${encodeURIComponent(slug)}`, {
+      headers, signal: AbortSignal.timeout(7000)
+    });
+    if (!check.ok) return null;
+    try { return await check.json(); } catch { return null; }
+  };
+  const same = (expected, actual) => {
+    if (expected === actual) return true;
+    if (expected === null || actual === null || typeof expected !== typeof actual) return false;
+    if (Array.isArray(expected)) return Array.isArray(actual) && expected.length === actual.length && expected.every((v, i) => same(v, actual[i]));
+    if (typeof expected === 'object') return !Array.isArray(actual) && Object.keys(expected).every(k => same(expected[k], actual[k]));
+    return false;
+  };
+  if (req.method === 'DELETE') {
+    const r = await fetch(`${url}/rest/v1/ppe_site?slug=eq.${encodeURIComponent(slug)}`, { method: 'DELETE', headers, signal: AbortSignal.timeout(10000) });
+    if (!r.ok) return res.status(502).json({ error: 'O Supabase recusou a restauração desta página.' });
+    const remaining = await readBack();
+    if (!Array.isArray(remaining) || remaining.length !== 0) return res.status(502).json({ error: 'A restauração não foi confirmada na releitura do Supabase.' });
+    return res.status(200).json({ ok: true });
   }
-  return r.ok ? res.status(200).json({ ok: true }) : res.status(502).json({ error: 'O banco recusou a alteração. O arquivo SQL do admin já foi executado?' });
+  const c = req.body.content || {};
+  const content = ['conteudos', 'links'].includes(slug) ? deep(c) : slug === 'theme'
+    ? Object.fromEntries(Object.entries(c).filter(([k, v]) => /^[a-z-]+$/.test(k) && /^#[0-9a-f]{6}$/i.test(v)))
+    : { html: clean(c.html || '') };
+  const row = { slug, content, updated_at: new Date().toISOString() };
+  const r = await fetch(`${url}/rest/v1/ppe_site?on_conflict=slug`, {
+    method: 'POST',
+    headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=representation' },
+    body: JSON.stringify(row),
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!r.ok) {
+    let detail = '';
+    try { const body = await r.json(); detail = body?.message || body?.details || ''; } catch {}
+    return res.status(502).json({ error: detail ? `O Supabase recusou a alteração: ${detail}` : 'O Supabase recusou a alteração. Confira o acesso do admin e tente novamente.' });
+  }
+  let returned;
+  try { returned = await r.json(); } catch { returned = null; }
+  if (!Array.isArray(returned) || returned.length !== 1 || returned[0].slug !== slug || !same(content, returned[0].content)) {
+    return res.status(502).json({ error: 'O Supabase não confirmou a gravação desta página. Ela não foi sinalizada como salva.' });
+  }
+  const saved = await readBack();
+  if (!Array.isArray(saved) || saved.length !== 1 || saved[0].slug !== slug || !same(content, saved[0].content)) {
+    return res.status(502).json({ error: 'A alteração não foi confirmada na releitura do Supabase. Recarregue e tente novamente.' });
+  }
+  return res.status(200).json({ ok: true, row: saved[0] });
 }
