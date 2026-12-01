@@ -16,21 +16,25 @@ export default async function handler(req, res) {
   if (s?.role !== 'admin') return res.status(401).json({ error: 'Entre como admin.' });
   const { url, key } = env();
   const headers = { apikey: key, Authorization: `Bearer ${s.token}`, 'Content-Type': 'application/json' };
-  const fail = () => res.status(502).json({ error: 'O banco recusou. Confira se o arquivo SQL do admin foi executado e se os campos estão corretos.' });
+  const fail = async (response = null) => {
+    let detail = '';
+    try { const body = await response?.json(); detail = body?.message || body?.details || body?.hint || ''; } catch {}
+    return res.status(502).json({ error: detail ? `O banco recusou: ${detail}` : 'O banco recusou a alteração. Revise os campos e tente novamente.' });
+  };
 
   if (req.method === 'POST' && req.query?.acao === 'foto') {
     const m = /^data:image\/(webp|jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body?.data || ''));
     if (!m || m[2].length > 4_000_000) return res.status(400).json({ error: 'Imagem inválida ou grande demais.' });
     const name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${m[1]}`;
     const r = await fetch(`${url}/storage/v1/object/site/${name}`, { method: 'POST', headers: { apikey: key, Authorization: `Bearer ${s.token}`, 'Content-Type': `image/${m[1]}` }, body: Buffer.from(m[2], 'base64') });
-    return r.ok ? res.status(201).json({ url: `${url}/storage/v1/object/public/site/${name}` }) : fail();
+    return r.ok ? res.status(201).json({ url: `${url}/storage/v1/object/public/site/${name}` }) : fail(r);
   }
 
   const cfg = TABLES[req.query?.tabela];
   if (!cfg) return res.status(404).json({ error: 'Tabela desconhecida.' });
   if (req.method === 'GET') {
     const r = await fetch(`${url}/rest/v1/${cfg.t}?select=*&order=${cfg.order}`, { headers });
-    return r.ok ? res.status(200).json(await r.json()) : fail();
+    return r.ok ? res.status(200).json(await r.json()) : fail(r);
   }
   if (cfg.readOnly) return res.status(405).json({ error: 'Somente leitura.' });
   let row = req.body?.row;
@@ -38,11 +42,14 @@ export default async function handler(req, res) {
   if (cfg.t === 'ppe_form_links') {
     if (!Number.isInteger(Number(row.number)) || Number(row.number) < 1 || Number(row.number) > 6 || !['mentora', 'mentorada'].includes(row.audience)) return res.status(400).json({ error: 'Confira o número e o público do formulário.' });
     const formUrl = String(row.url || '').trim();
-    if (row.published === true && !formUrl) return res.status(400).json({ error: 'Informe o link antes de publicar o formulário.' });
+    if (row.published === true && !formUrl) return res.status(400).json({ error: 'Inclua o link do Google Forms antes de ativar a publicação programada.' });
     if (formUrl && !/^https:\/\/(forms\.gle|docs\.google\.com\/forms\.d)\//.test(formUrl)) return res.status(400).json({ error: 'Use um link oficial do Google Forms.' });
     const releaseDate = row.release_date == null || row.release_date === '' ? null : String(row.release_date);
-    if (releaseDate && !/^\d{4}-\d{2}-\d{2}$/.test(releaseDate)) return res.status(400).json({ error: 'Informe a data prevista no formato AAAA-MM-DD.' });
-    row = { number: Number(row.number), audience: row.audience, release_date: releaseDate, url: formUrl || null, published: row.published === true };
+    const closeDate = row.close_date == null || row.close_date === '' ? null : String(row.close_date);
+    if (releaseDate && !/^\d{4}-\d{2}-\d{2}$/.test(releaseDate)) return res.status(400).json({ error: 'Informe a data de liberação no formato AAAA-MM-DD.' });
+    if (closeDate && !/^\d{4}-\d{2}-\d{2}$/.test(closeDate)) return res.status(400).json({ error: 'Informe a data de encerramento no formato AAAA-MM-DD.' });
+    if (releaseDate && closeDate && closeDate < releaseDate) return res.status(400).json({ error: 'A data de encerramento precisa ser igual ou posterior à data de liberação.' });
+    row = { number: Number(row.number), audience: row.audience, release_date: releaseDate, close_date: closeDate, url: formUrl || null, published: row.published === true };
   }
   if (cfg.t === 'ppe_profiles') {
     if (!['equipe','mentora','mentorada'].includes(row.audience) || typeof row.name !== 'string' || row.name.trim().length < 2 || row.name.trim().length > 120) return res.status(400).json({ error: 'Informe a categoria e o nome do perfil.' });
@@ -78,5 +85,5 @@ export default async function handler(req, res) {
   if (req.method === 'PUT') r = await fetch(`${url}/rest/v1/${cfg.t}?on_conflict=${cfg.id.join(',')}`, { method: 'POST', headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify(row) });
   else if (req.method === 'DELETE' && ['agenda', 'formularios', 'pessoas'].includes(req.query.tabela)) r = await fetch(`${url}/rest/v1/${cfg.t}?${where}`, { method: 'DELETE', headers });
   else return res.status(405).json({ error: 'Método não permitido.' });
-  return r.ok ? res.status(200).json({ ok: true }) : fail();
+  return r.ok ? res.status(200).json({ ok: true }) : fail(r);
 }
