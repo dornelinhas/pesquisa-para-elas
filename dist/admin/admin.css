@@ -130,11 +130,11 @@ details>form{padding:6px 18px 18px;border-top:1px solid #eee8f3}
 @media(max-width:860px){.profile-image-preview{width:min(100%,156px)}}
 
 
-/* Feedback do salvamento e revisão segura do CSV de mentoras */
+/* Feedback acessível ao salvar perfis */
 .profile-save-status:empty{display:none}
 .profile-save-status{grid-column:1/-1;margin:.25rem 0;padding:.7rem .9rem;border-radius:10px;background:#f5f2f8;color:#3d176f;font-size:.92rem}
 .profile-save-status[data-state="success"]{background:#edf8f0;color:#176336}
 .profile-save-status[data-state="error"]{background:#fff0f0;color:#9b1c1c}
 .profile-save-status[data-state="pending"]{background:#f3eff8;color:#542099}
-.people-group-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem}
-.csv-map-grid{grid-template-columns:1fr}.csv-import-preview{padding:.75rem}.csv-preview-table-wrap{margin:.6rem -.25rem}.csv-import-actions>*{flex:1 1 100%}}
+.people-group-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem}@media(max-width:700px){.people-group-actions{width:100%}}
+
