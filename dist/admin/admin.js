@@ -174,7 +174,8 @@ function profileCard(row, open = false) {
     <summary><span>${esc(row.name || 'Novo perfil')}</span><small>${esc(publicStatus)} · ${esc(PEOPLE[row.audience])}</small></summary>
     <form data-audience="${esc(row.audience)}" data-id="${esc(row.id)}">
       <div class="person-fields">
-        <label>Nome<input name="name" maxlength="120" required value="${esc(val('name'))}"></label>
+        <label>Nome completo<input name="full_name" maxlength="160" value="${esc(val('full_name'))}" placeholder="Nome informado no formulário"></label>
+        <label>Nome no site<input name="name" maxlength="120" required value="${esc(val('name'))}"></label>
         <label>Função ou vínculo<input name="role" maxlength="160" value="${esc(val('role', row.audience === 'mentora' ? 'Mentora' : ''))}" placeholder="Ex.: Mentora"></label>
         <label>Área ou tema<input name="area" maxlength="200" value="${esc(val('area'))}" placeholder="Ex.: Ciências biológicas"></label>
         <label class="wide">Áreas adicionais<textarea name="areas" rows="2" placeholder="Separe por vírgulas">${esc(areas)}</textarea></label>
@@ -230,6 +231,7 @@ function bindProfileCards(root = document) {
         id: form.dataset.id,
         audience: form.dataset.audience,
         name: field('name').value.trim(),
+        full_name: field('full_name').value.trim() || null,
         role: field('role').value.trim() || null,
         area: field('area').value.trim() || null,
         areas,
@@ -293,261 +295,13 @@ function bindProfileCards(root = document) {
     }, 'Foto enviada. Salve o perfil para aplicar.'));
   });
 }
-const CSV_IMPORT_FIELDS = [
-  ['siteName','Nome para o site'], ['fullName','Nome completo'], ['email','E-mail de contato'],
-  ['participation','Forma de participação'], ['photo','Link da foto'], ['bio','Mini bio'],
-  ['area','Áreas principais'], ['additionalAreas','Áreas adicionais'], ['lattes','Lattes'],
-  ['research','Tema da pesquisa'], ['edition','Edição'], ['experience','Experiência no programa'], ['message','Mensagem para quem está chegando']
-];
-const normalizeCSVHeader = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-function parseCSV(text) {
-  const input = String(text || '').replace(/^\uFEFF/, '');
-  const rows = []; let row = [], cell = '', quoted = false;
-  for (let i = 0; i < input.length; i++) {
-    const ch = input[i];
-    if (quoted) {
-      if (ch === '"' && input[i + 1] === '"') { cell += '"'; i++; }
-      else if (ch === '"') quoted = false;
-      else cell += ch;
-    } else if (ch === '"' && cell.length === 0) quoted = true;
-    else if (ch === ',') { row.push(cell); cell = ''; }
-    else if (ch === '\n' || ch === '\r') {
-      if (ch === '\r' && input[i + 1] === '\n') i++;
-      row.push(cell); cell = '';
-      if (row.some(value => String(value).trim() !== '')) rows.push(row);
-      row = [];
-    } else cell += ch;
-  }
-  if (quoted) throw new Error('O CSV tem aspas sem fechamento. Exporte novamente como CSV UTF-8.');
-  if (cell.length || row.length) { row.push(cell); if (row.some(value => String(value).trim() !== '')) rows.push(row); }
-  if (rows.length < 2) throw new Error('O CSV precisa ter cabeçalho e ao menos uma linha de dados.');
-  return rows;
-}
-const headerCandidates = (key, h) => {
-  if (key === 'siteName') return h.includes('nome') && (h.includes('site') || h.includes('apareca')) && !h.includes('completo');
-  if (key === 'fullName') return h.includes('nome completo');
-  if (key === 'email') return h.includes('email') && h.includes('contato');
-  if (key === 'participation') return h.includes('participa') && h.includes('pesquisa para elas');
-  if (key === 'photo') return h.includes('foto') && (h.includes('site') || h.includes('envie'));
-  if (key === 'bio') return h.includes('mini bio');
-  if (key === 'area') return h.includes('principais areas de interesse') || (h.includes('area principal') && !h.includes('adicionais'));
-  if (key === 'additionalAreas') return h.includes('areas adicionais') || h.includes('outras areas de interesse');
-  if (key === 'lattes') return h.includes('lattes');
-  if (key === 'research') return h.includes('pesquisa') && (h.includes('tema') || h.includes('titulo'));
-  if (key === 'edition') return h.includes('edicao') && h.includes('pesquisa');
-  if (key === 'experience') return h.includes('experiencia') && (h.includes('no pesquisa para elas') || h.includes('como mentora'));
-  if (key === 'message') return h.includes('mensagem') && (h.includes('deixaria') || h.includes('quem esta chegando'));
-  return false;
-};
-function detectCSVMapping(headers) {
-  const normalized = headers.map(normalizeCSVHeader), mapping = {}, ambiguities = [];
-  for (const [key] of CSV_IMPORT_FIELDS) {
-    const candidates = normalized.map((h,i) => headerCandidates(key,h) ? i : -1).filter(i => i >= 0);
-    if (candidates.length === 1) mapping[key] = candidates[0];
-    else if (candidates.length > 1) { mapping[key] = null; ambiguities.push({key,candidates}); }
-    else mapping[key] = null;
-  }
-  if (mapping.siteName == null && mapping.fullName != null) mapping.name = mapping.fullName;
-  else mapping.name = mapping.siteName;
-  const requiredMissing = !Number.isInteger(mapping.name) || !Number.isInteger(mapping.email) || !Number.isInteger(mapping.participation);
-  return { mapping, ambiguities, requiredMissing, normalized };
-}
-const readCSVCell = (row,index) => Number.isInteger(index) ? String(row[index] ?? '').trim() : '';
-const emailIsValid = value => /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(String(value || '').trim());
-const normalizeImportEmail = value => String(value || '').trim().toLowerCase();
-const extractDriveFileId = value => {
-  try {
-    const url = new URL(String(value || '').trim());
-    if (!/(^|\.)drive\.google\.com$/.test(url.hostname) && !/(^|\.)docs\.google\.com$/.test(url.hostname)) return '';
-    return url.searchParams.get('id') || url.pathname.match(/\/file\/d\/([^/]+)/)?.[1] || '';
-  } catch { return ''; }
-};
-const splitAreas = value => String(value || '').split(/[;,\n]+/).map(v => v.trim()).filter(Boolean);
-const importIsProDai = name => {
-  const normalizedName = normalizeCSVHeader(name);
-  return normalizedName === 'pro dai' || normalizedName.includes('pro dai');
-};
-function csvMappingPanel(headers, mapping) {
-  return `<div class="csv-map-panel"><h3>Confirme as colunas da planilha</h3><p>Há cabeçalhos ambíguos ou campos essenciais sem correspondência. Confira cada campo abaixo; a importação fica pausada até você confirmar.</p><div class="csv-map-grid">${CSV_IMPORT_FIELDS.map(([key,label]) => `<label>${esc(label)}<select data-csv-map-key="${key}"><option value="">Não mapear</option>${headers.map((header,index) => `<option value="${index}"${mapping[key] === index ? ' selected' : ''}>${esc(header || `Coluna ${index + 1}`)}</option>`).join('')}</select></label>`).join('')}</div><button class="forte" type="button" data-csv-confirm-map>Confirmar colunas</button><p class="csv-import-status" data-csv-map-status role="status" aria-live="polite"></p></div>`;
-}
-function makeImportItems(rows, headers, mapping, existingProfiles) {
-  const seen = new Set(), existingMentors = existingProfiles.filter(person => person.audience === 'mentora');
-  const items = rows.slice(1).map((row,index) => {
-    const get = key => readCSVCell(row,mapping[key]);
-    const preferred = get('siteName'), full = get('fullName');
-    const name = preferred || full;
-    const email = normalizeImportEmail(get('email'));
-    const participation = normalizeCSVHeader(get('participation'));
-    const edition = get('edition');
-    const photo = get('photo');
-    const photoId = extractDriveFileId(photo);
-    const rowItem = { line:index+2,name,email,edition,photo,photoId,photoStatus:photoId?'Foto no Drive — aguardando envio':photo?'Link de foto não reconhecido':'Sem foto',selected:true,error:'',warning:'',existing:null,record:null };
-    if (!name) rowItem.error = 'Nome ausente.';
-    else if (importIsProDai(name)) rowItem.error = 'Perfil protegido: Pró Dai não será alterado sem confirmação.';
-    else if (!emailIsValid(email)) rowItem.error = 'Informe um único e-mail válido para deduplicação.';
-    else if (!participation.includes('mentora')) rowItem.error = 'A linha não está identificada como Mentora.';
-    if (email && seen.has(email) && !rowItem.error) rowItem.error = 'E-mail repetido nesta planilha; apenas a primeira linha pode ser importada.';
-    if (email) seen.add(email);
-    const matches = existingMentors.filter(person => String(person.contact_email || '').toLowerCase().split(/[\s,;]+/).includes(email));
-    if (!rowItem.error && matches.some(person => normalizeCSVHeader(person.name) === 'pro dai')) rowItem.error = 'Perfil protegido: Pró Dai não será alterado sem confirmação.';
-    else if (!rowItem.error && matches.length > 1) rowItem.error = 'Há mais de um perfil com este e-mail no banco; revise a duplicidade manualmente.';
-    else if (!rowItem.error && matches.length === 1) rowItem.existing = matches[0];
-    const areaParts = splitAreas(get('area'));
-    const additional = splitAreas(get('additionalAreas'));
-    const lattesRaw = get('lattes').match(/https?:\/\/[^\s,;]+/i)?.[0]?.replace(/[.)]+$/,'') || '';
-    let lattesUrl = '';
-    if (lattesRaw) {
-      try { const u = new URL(lattesRaw); if (u.protocol === 'https:') lattesUrl = u.href; else if (u.protocol === 'http:' && u.hostname === 'lattes.cnpq.br') { u.protocol = 'https:'; lattesUrl = u.href; } else rowItem.warning = 'Link do Lattes não está em HTTPS e não será salvo.'; } catch { rowItem.warning = 'Link do Lattes inválido; será ignorado.'; }
-    }
-    const editionText = normalizeCSVHeader(edition);
-    const editions = /pesquisa para elas.*2026|2026.*pesquisa para elas/.test(editionText) ? ['2026'] : [];
-    const record = {
-      name, contact_email:email, role:'Mentora', area:areaParts[0] || '',
-      areas:[...areaParts.slice(1),...additional], bio:get('bio'),
-      research_project:get('research'), experience:get('experience'), message:get('message'),
-      editions, include_future_editions:/2027|proximas edicoes|futuras/.test(editionText),
-      lattes_url:lattesUrl
-    };
-    rowItem.record = record;
-    rowItem.editionLabel = editions.includes('2026') ? 'Edição 2026' : edition || 'Sem edição identificada';
-    rowItem.selected = !rowItem.error;
-    return rowItem;
-  });
-  const mapped = new Set(Object.values(mapping).filter(Number.isInteger));
-  const ignored = headers.map((header,index)=>({header,index})).filter(x=>!mapped.has(x.index)).map(x=>x.header || `Coluna ${x.index+1}`);
-  return {items,ignored};
-}
-function renderImportPreview(tool, state) {
-  const preview=tool.querySelector('[data-csv-preview]');
-  const ignored = state.ignored.length ? `<div class="csv-import-note"><strong>Colunas detectadas, mas não mapeadas:</strong> ${state.ignored.map(esc).join(' · ')}. A coluna de autorização, se existir, é sempre ignorada; a autorização será marcada manualmente.</div>` : '<div class="csv-import-note">A autorização nunca é importada: todos os perfis serão salvos como rascunho, sem publicação.</div>';
-  const rows = state.items.map((item,index)=>`<tr data-csv-row="${index}" class="${item.error?'csv-row-error':''}"><td><input type="checkbox" data-csv-select="${index}"${item.selected?' checked':''}${item.error?' disabled':''} aria-label="Selecionar ${esc(item.name || `linha ${item.line}`)}"></td><td>${esc(item.name || 'Nome ausente')}</td><td>${esc(item.email || 'E-mail ausente')}</td><td>${esc(item.editionLabel || item.edition || 'Sem edição identificada')}</td><td data-csv-photo-status>${esc(item.photoStatus)}${item.warning?`<small>${esc(item.warning)}</small>`:''}</td><td data-csv-row-status>${esc(item.error || (item.existing?'Atualizar perfil existente':'Criar rascunho'))}</td></tr>`).join('');
-  tool._csvState = state;
-  preview.innerHTML = `<div class="csv-import-head"><h3>Prévia da planilha</h3><p>${state.items.length} linhas. Revise e desmarque as que não quer importar. Nada será publicado automaticamente.</p></div>${ignored}<div class="csv-preview-table-wrap"><table class="csv-preview-table"><thead><tr><th>Importar</th><th>Nome</th><th>E-mail</th><th>Edição</th><th>Foto</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div><div class="csv-import-actions"><button type="button" class="forte" data-csv-import-selected${state.items.some(x=>x.selected&&!x.error)?'':' disabled'}>Importar selecionadas</button><button type="button" data-csv-cancel>Cancelar</button></div><p class="csv-import-status" data-csv-status role="status" aria-live="polite"></p>`;
-  preview.hidden = false;
-  preview.querySelectorAll('[data-csv-select]').forEach(input => input.addEventListener('change',()=>{
-    state.items[Number(input.dataset.csvSelect)].selected = input.checked;
-    const button=preview.querySelector('[data-csv-import-selected]');
-    if(button)button.disabled=!state.items.some(x=>x.selected&&!x.error);
-  }));
-  preview.querySelector('[data-csv-cancel]')?.addEventListener('click',()=>{preview.hidden=true;preview.innerHTML='';});
-  preview.querySelector('[data-csv-import-selected]')?.addEventListener('click',()=>runCSVImport(tool,state));
-}
-async function runCSVImport(tool,state) {
-  const preview=tool.querySelector('[data-csv-preview]');
-  const status=preview.querySelector('[data-csv-status]'), button=preview.querySelector('[data-csv-import-selected]');
-  const selected=state.items.filter(item=>item.selected&&!item.error);
-  if(!selected.length){status.textContent='Selecione ao menos uma linha válida.';return;}
-  button.disabled=true;
-  const existingMentors=state.existingProfiles.filter(person=>person.audience==='mentora');
-  let nextOrder=Math.max(0,...existingMentors.map(p=>Number(p.sort_order)||0))+1;
-  const report={created:0,updated:0,errors:[],photoWarnings:[]};
-  for(let n=0;n<selected.length;n++){
-    const item=selected[n], rowEl=preview.querySelector(`[data-csv-row="${state.items.indexOf(item)}"]`), rowStatus=rowEl?.querySelector('[data-csv-row-status]'), photoStatus=rowEl?.querySelector('[data-csv-photo-status]');
-    status.textContent=`Importando linha ${n+1} de ${selected.length}: ${item.name}…`;
-    if(rowStatus)rowStatus.textContent='Salvando rascunho…';
-    const old=item.existing;
-    const id=old?.id||crypto.randomUUID();
-    let photoUrl=old?.photo_url||null;
-    if(item.photoId){
-      if(photoStatus)photoStatus.textContent='Enviando foto do Drive…';
-      try{
-        const uploaded=await api('/api/admin?acao=foto-drive','POST',{drive_url:item.photo,profile_id:id});
-        photoUrl=uploaded.url;
-        if(photoStatus)photoStatus.textContent='Foto enviada ao armazenamento.';
-      }catch(error){
-        const message=error.message||'Não foi possível baixar a foto.';
-        if(photoStatus)photoStatus.textContent=`Falha na foto; perfil seguirá sem nova foto. ${message}`;
-        report.photoWarnings.push(`${item.name}: ${message}`);
-      }
-    }
-    else if(item.photo){ if(photoStatus)photoStatus.textContent='Link de foto inválido; perfil será salvo sem nova foto.'; report.photoWarnings.push(`${item.name}: link de foto não reconhecido.`); }
-    const r=item.record;
-    const row={
-      ...(old||{}),id,audience:'mentora',name:r.name,role:r.role,
-      area:r.area||old?.area||null,areas:r.areas.length?r.areas:(old?.areas||[]),
-      bio:r.bio||old?.bio||null,
-      contact_email:r.contact_email,
-      research_project:r.research_project||old?.research_project||null,
-      experience:r.experience||old?.experience||null,
-      message:r.message||old?.message||null,
-      external_url:r.lattes_url||old?.external_url||null,
-      external_label:r.lattes_url?'Lattes':(old?.external_label||null),
-      editions:r.editions.length?r.editions:(old?.editions||[]),
-      include_future_editions:r.include_future_editions||old?.include_future_editions||false,
-      photo_url:photoUrl,photo_alt:photoUrl?`Foto de ${r.name}`:(old?.photo_alt||`Foto de ${r.name}`),
-      sort_order:nextOrder,public_authorized:false,visible:false
-    };
-    try{
-      await api('/api/admin?tabela=pessoas','PUT',{row});
-      if(old)report.updated++;else report.created++;
-      nextOrder++;
-      item.result=old?'Atualizado como rascunho':'Criado como rascunho';
-      if(rowStatus)rowStatus.textContent=item.result;
-    }catch(error){
-      const message=error.message||'Falha ao gravar no banco.';
-      report.errors.push(`Linha ${item.line} (${item.name}): ${message}`);
-      if(rowStatus)rowStatus.textContent=`Erro: ${message}`;
-    }
-  }
-  status.textContent='Importação concluída. Atualizando a lista…';
-  try{
-    const fresh=await api('/api/admin?tabela=pessoas');
-    await showPeople(fresh,report);
-  }catch(error){
-    console.error('[Pessoas e murais] Não foi possível atualizar a lista após importar.',error);
-    const errors=report.errors;
-    preview.innerHTML=`<div class="csv-import-report"><h3>Importação concluída</h3><p>Criados: ${report.created} · Atualizados: ${report.updated} · Com erro: ${errors.length}</p>${errors.length?`<ul>${errors.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${report.photoWarnings.length?`<h4>Fotos com aviso</h4><ul>${report.photoWarnings.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}<p>A lista atual não recarregou: ${esc(error.message)}</p></div>`;
-  }
-}
-function bindCSVImporters(root, allProfiles) {
-  root.querySelectorAll('[data-csv-tool]').forEach(tool=>{
-    const trigger=tool.closest('.people-group')?.querySelector('[data-csv-trigger]'), fileInput=tool.querySelector('[data-csv-file]');
-    trigger?.addEventListener('click',()=>fileInput?.click());
-    fileInput?.addEventListener('change',async event=>{
-      const file=event.target.files?.[0]; event.target.value='';
-      if(!file)return;
-      if(!/\.csv$/i.test(file.name)&&file.type!=='text/csv'){const preview=tool.querySelector('[data-csv-preview]');preview.hidden=false;preview.innerHTML='<p class="csv-import-status" role="alert">Escolha um arquivo CSV exportado da planilha.</p>';return;}
-      if(file.size>10*1024*1024){const preview=tool.querySelector('[data-csv-preview]');preview.hidden=false;preview.innerHTML='<p class="csv-import-status" role="alert">O CSV excede 10 MB. Exporte uma planilha menor.</p>';return;}
-      let parsed;
-      try{parsed=parseCSV(await file.text());}catch(error){const preview=tool.querySelector('[data-csv-preview]');preview.hidden=false;preview.innerHTML=`<p class="csv-import-status" role="alert">${esc(error.message)}</p>`;return;}
-      const headers=parsed[0].map(value=>String(value||'').trim());
-      const detected=detectCSVMapping(headers);
-      const state={headers,rows:parsed,mapping:detected.mapping,existingProfiles:allProfiles.filter(person=>person.audience==='mentora'),ignored:[],items:[]};
-      const needsConfirmation=detected.ambiguities.length>0||detected.requiredMissing;
-      if(needsConfirmation){
-        const preview=tool.querySelector('[data-csv-preview]');preview.innerHTML=csvMappingPanel(headers,detected.mapping);preview.hidden=false;
-        const panel=preview.querySelector('.csv-map-panel');
-        const notes=detected.ambiguities.map(a=>`${CSV_IMPORT_FIELDS.find(x=>x[0]===a.key)?.[1]}: ${a.candidates.map(i=>headers[i]).join(' / ')}`);
-        if(detected.requiredMissing)notes.push('Campos obrigatórios para importar: nome, e-mail e forma de participação.');
-        panel.querySelector('p').insertAdjacentHTML('afterend',`<p class="csv-map-warning">${notes.map(esc).join('<br>')}</p>`);
-        panel.querySelector('[data-csv-confirm-map]').addEventListener('click',()=>{
-          const map={};panel.querySelectorAll('[data-csv-map-key]').forEach(select=>{const value=select.value;map[select.dataset.csvMapKey]=value===''?null:Number(value);});
-          map.name=map.siteName!=null?map.siteName:map.fullName;
-          if(map.name==null||map.email==null||map.participation==null){panel.querySelector('[data-csv-map-status]').textContent='Selecione uma coluna de nome, e-mail e participação.';return;}
-          state.mapping=map;
-          const result=makeImportItems(parsed,headers,map,state.existingProfiles);state.items=result.items;state.ignored=result.ignored;
-          renderImportPreview(tool,state);
-        });
-        return;
-      }
-      const result=makeImportItems(parsed,headers,detected.mapping,state.existingProfiles);
-      state.items=result.items;state.ignored=result.ignored;
-      renderImportPreview(tool,state);
-    });
-  });
-}
-function importReportHTML(report) {
-  if(!report)return '';
-  return `<div class="csv-import-report" role="status"><h3>Relatório da importação</h3><p>Criados: <strong>${report.created}</strong> · Atualizados: <strong>${report.updated}</strong> · Com erro: <strong>${report.errors.length}</strong></p>${report.errors.length?`<h4>Erros</h4><ul>${report.errors.map(error=>`<li>${esc(error)}</li>`).join('')}</ul>`:''}${report.photoWarnings.length?`<h4>Fotos com falha ou aviso</h4><ul>${report.photoWarnings.map(error=>`<li>${esc(error)}</li>`).join('')}</ul>`:''}<p>Os perfis importados ficaram como rascunho, sem autorização e sem exibição pública.</p></div>`;
-}
-
-async function showPeople(rows, importReport = null) {
+async function showPeople(rows) {
   const box = $('#dados');
   const groups = Object.fromEntries(Object.keys(PEOPLE).map(a => [a, rows.filter(r => r.audience === a).sort((x,y) => (x.sort_order||0)-(y.sort_order||0)||String(x.name).localeCompare(String(y.name),'pt-BR'))]));
-  box.innerHTML = `<div class="people-intro"><h1>Pessoas e murais</h1><p>Cadastre a equipe, as mentoras e as mentoradas individualmente. Preencha os dados que cada pessoa quiser compartilhar; a foto mostra uma prévia logo após a seleção. O perfil público só aparece quando a autorização está marcada e a opção de exibição está ligada.</p><p class="people-note">Os dados de contato, projetos e mensagens também serão exibidos no perfil público quando você autorizar e publicar.</p></div>${importReportHTML(importReport)}${Object.entries(PEOPLE).map(([audience,title]) => `<section class="people-group"><div class="people-group-head"><div><h2>${esc(title)}</h2><p>${groups[audience].length ? `${groups[audience].length} perfis cadastrados` : 'Nenhum perfil cadastrado. Adicione cada pessoa individualmente.'}</p></div><div class="people-group-actions">${audience === 'mentora' ? '<button class="csv-import-trigger" type="button" data-csv-trigger>Importar planilha (CSV)</button>' : ''}<button class="forte" type="button" data-profile-add="${audience}">Adicionar perfil</button></div></div>${audience === 'mentora' ? '<div class="csv-import-tool" data-csv-tool><input type="file" accept=".csv,text/csv" data-csv-file hidden><div class="csv-import-preview" data-csv-preview hidden></div></div>' : ''}<div data-people-list="${audience}">${groups[audience].map(row => profileCard(row)).join('')}</div></section>`).join('')}`;
+  box.innerHTML = `<div class="people-intro"><h1>Pessoas e murais</h1><p>Cadastre a equipe, as mentoras e as mentoradas individualmente. Preencha os dados que cada pessoa quiser compartilhar; a foto mostra uma prévia logo após a seleção. O perfil público só aparece quando a autorização está marcada e a opção de exibição está ligada.</p><p class="people-note">Os dados de contato, projetos e mensagens também serão exibidos no perfil público quando você autorizar e publicar.</p></div>${Object.entries(PEOPLE).map(([audience,title]) => `<section class="people-group"><div class="people-group-head"><div><h2>${esc(title)}</h2><p>${groups[audience].length ? `${groups[audience].length} perfis cadastrados` : 'Nenhum perfil cadastrado. Adicione cada pessoa individualmente.'}</p></div><div class="people-group-actions"><button class="forte" type="button" data-profile-add="${audience}">Adicionar perfil</button></div></div><div data-people-list="${audience}">${groups[audience].map(row => profileCard(row)).join('')}</div></section>`).join('')}`;
   box.querySelectorAll('[data-profile-add]').forEach(button => button.onclick = () => newProfile(button.dataset.profileAdd));
   bindProfileCards();
-  bindCSVImporters(box, rows);
+
 }
 
 const PANEL_COPY_FIELDS = [{"group":"Visão geral","fields":[["mentoras.menu.inicio","Texto do menu: visão geral","Visão geral"],["mentoras.home.title","Título da página inicial das mentoras","Uma jornada de pesquisa. Muitas formas de apoiar."],["mentoras.home.intro","Texto de abertura das mentoras","Veja o que as meninas já conheceram, o que vem pela frente e como sua presença pode fazer diferença em cada etapa."],["mentoradas.menu.inicio","Texto do menu: visão geral","Visão geral"],["mentoradas.home.title","Título da página inicial das mentoradas","Sua pesquisa começa com uma pergunta."],["mentoradas.home.intro","Texto de abertura das mentoradas","Aqui você encontra o percurso, os encontros, os formulários e os materiais do programa."],["mentoradas.home.access_title","Título dos atalhos das mentoradas","Materiais, entregas e comunidade"],["mentoradas.home.access_intro","Explicação dos atalhos das mentoradas","Os enunciados e as entregas oficiais ficam no Classroom. Use os atalhos para chegar rapidamente ao que precisa."]]},{"group":"Percurso das semanas","fields":[["mentoras.menu.percurso","Texto do menu: percurso das mentoras","Percurso das semanas"],["mentoras.percurso.title","Título do percurso das mentoras","Percurso das semanas"],["mentoras.percurso.intro","Introdução do percurso das mentoras","Acompanhe o que já foi publicado e o que vem pela frente."],["mentoradas.menu.percurso","Texto do menu: percurso das mentoradas","Percurso das semanas"],["mentoradas.percurso.title","Título do percurso das mentoradas","Semanas de pesquisa"],["mentoradas.percurso.intro","Introdução do percurso das mentoradas","As semanas são liberadas conforme o calendário. Abra uma etapa disponível para ver orientações e materiais."],["mentoras.percurso.intro","Introdução do percurso das mentoras","Veja o que foi apresentado, o que foi pedido para entregar e como apoiar cada etapa. Nas semanas seguintes, acompanhe como o mesmo Plano de Pesquisa vai se desenvolvendo."]]},{"group":"Mural","fields":[["mentoras.menu.mural","Texto do menu: mural das mentoras","Mural de mentoras"],["mentoras.mural.title","Título do mural das mentoras","Nossa rede de mentoras"],["mentoras.mural.intro","Introdução do mural das mentoras","Vamos conhecer melhor cada trajetória."],["mentoradas.menu.mural","Texto do menu: mural das pesquisadoras","Mural das pesquisadoras"],["mentoradas.mural.title","Título do mural das mentoradas","Mural das pesquisadoras"],["mentoradas.mural.intro","Introdução do mural das mentoradas","Este espaço reúne apenas perfis cuja autorização de publicação foi registrada pela equipe."],["mentoras.mural.intro","Introdução do mural das mentoras","Um espaço para conhecer quem faz parte desta edição e as áreas de estudo que se encontram no programa."]]},{"group":"Agenda","fields":[["mentoras.menu.agenda","Texto do menu: agenda das mentoras","Agenda de encontros"],["mentoras.agenda.intro","Introdução da agenda das mentoras","Consulte os eventos, as datas e os links disponíveis para a turma."],["mentoradas.menu.agenda","Texto do menu: agenda das mentoradas","Agenda de encontros"],["mentoradas.agenda.title","Título da agenda das mentoradas","Agenda de encontros"],["mentoradas.agenda.intro","Introdução da agenda das mentoradas","Consulte as datas e abra o link do encontro quando ele estiver disponível."]]},{"group":"Formulários","fields":[["mentoras.menu.formularios","Texto do menu: formulários das mentoras","Formulários obrigatórios"],["mentoras.formularios.title","Título dos formulários das mentoras","Formulários das mentoras"],["mentoras.formularios.intro","Introdução dos formulários das mentoras","Esta área reúne os formulários de acompanhamento das mentoras. A data é uma referência; a publicação pela equipe controla quando o link aparece."],["mentoras.formularios.notice","Orientação destacada dos formulários das mentoras","Uma pausa para contar como está o percurso. Reserve um momento para responder com sinceridade sobre avanços, dificuldades e apoio necessário. As datas informadas são apenas referências."],["mentoradas.menu.formularios","Texto do menu: formulários das mentoradas","Formulários obrigatórios"],["mentoradas.formularios.title","Título dos formulários das mentoradas","Formulários obrigatórios"],["mentoradas.formularios.intro","Introdução dos formulários das mentoradas","Os formulários aparecem aqui quando a equipe publica o link. A data prevista, quando existe, é apenas uma referência e não libera o formulário."]]},{"group":"Apoio e materiais das mentoras","fields":[["mentoras.menu.apoio","Texto do menu: como posso apoiar?","Como posso apoiar?"],["mentoras.apoio.title","Título da página de apoio","Como posso apoiar?"],["mentoras.apoio.intro","Introdução da página de apoio","Sua experiência pode tornar a pesquisa mais compreensível e menos solitária."],["mentoras.apoio.step1","Passo 1: título","Entenda a etapa"],["mentoras.apoio.step1_text","Passo 1: texto","Abra a semana para conhecer o objetivo, a atividade e o que a menina está construindo. Ela não precisa dominar tudo antes da conversa."],["mentoras.apoio.step2","Passo 2: título","Comece pelo que ela entendeu"],["mentoras.apoio.step2_text","Passo 2: texto","Peça que explique a ideia com suas palavras. Escute o que desperta interesse e onde apareceu dificuldade."],["mentoras.apoio.step3","Passo 3: título","Escolham um próximo passo possível"],["mentoras.apoio.step3_text","Passo 3: texto","Uma pergunta de esclarecimento, uma fonte para explorar ou um ajuste na rotina pode destravar o trabalho."],["mentoras.apoio.step4","Passo 4: título","Registrem o combinado"],["mentoras.apoio.step4_text","Passo 4: texto","A menina pode anotar decisões e dúvidas no diário de bordo. O envio das atividades continua no Classroom."],["mentoras.apoio.support_title","Título do card de apoio","A mentoria é um apoio"],["mentoras.apoio.support_text","Texto do card de apoio","Você não precisa dar notas, corrigir cada texto, reescrever o projeto ou autorizar a entrega. A menina preserva sua autoria."],["mentoras.apoio.support_context","Texto complementar do card de apoio","Os materiais antigos usam “validação”. A orientação atual da coordenação é apoiar a compreensão, sem transformar a mentora em uma etapa obrigatória de aprovação."],["mentoras.apoio.team_title","Título do card: quando procurar a equipe","Quando levar a dúvida à equipe"],["mentoras.apoio.team_text","Texto do card: quando procurar a equipe","Quando faltar material, houver dificuldade persistente de acesso ou a dúvida ultrapassar sua área. Coleta com pessoas exige conversar sobre ética, autorizações e viabilidade antes de começar."],["mentoras.apoio.questions_title","Título das frases para conversa","Frases para começar a conversa"],["mentoras.apoio.question1","Frase de conversa 1","Qual parte da atividade fez sentido para você?"],["mentoras.apoio.question2","Frase de conversa 2","O que está mais difícil neste momento?"],["mentoras.apoio.question3","Frase de conversa 3","Qual é o menor próximo passo que cabe na sua semana?"],["mentoras.apoio.notice","Aviso de limites e acolhimento","Acolher não significa exigir que a menina conte questões pessoais. Combinem disponibilidade e respeitem os limites da dupla."]]},{"group":"Materiais","fields":[["mentoras.menu.materiais","Texto do menu: materiais das mentoras","Materiais do programa"],["mentoras.materiais.title","Título dos materiais das mentoras","Materiais do programa"],["mentoras.materiais.intro","Introdução dos materiais das mentoras","Consulte os roteiros e os cartões preparados. As versões oficiais das atividades, anexos e entregas devem ficar no Classroom."],["mentoradas.menu.materiais","Texto do menu: materiais das mentoradas","Materiais do programa"],["mentoradas.materiais.title","Título dos materiais das mentoradas","Materiais do programa"],["mentoradas.materiais.intro","Introdução dos materiais das mentoradas","Os anexos oficiais ficam organizados por semana. Os guias abaixo seguem os links de referência já cadastrados."],["mentoradas.menu.diario","Texto do menu: caderno de bordo","Caderno de bordo"],["mentoradas.diario.title","Título do caderno de bordo","Anotações de pesquisa"],["mentoradas.diario.intro","Introdução do caderno de bordo","Use este espaço para guardar ideias e dúvidas. As anotações ficam somente neste navegador e neste dispositivo; não são enviadas ao programa."]]}];
