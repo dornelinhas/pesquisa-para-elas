@@ -14,16 +14,18 @@
       ? `<img class="profile-photo" src="${escapeHTML(src)}" alt="${escapeHTML(person.photo_alt || `Foto de ${person.name}`)}" loading="lazy" decoding="async">`
       : '<div class="profile-photo-placeholder" aria-hidden="true">✦</div>';
     const areas = Array.isArray(person.areas) ? person.areas.filter(Boolean) : [];
+    const email = person.contact_email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.contact_email) ? person.contact_email : '';
     const details = [
       person.linkedin_description ? `<p><strong>LinkedIn:</strong> ${escapeHTML(person.linkedin_description)} ${link(person.linkedin_url, 'Ver perfil')}</p>` : (person.linkedin_url ? `<p>${link(person.linkedin_url, 'LinkedIn')}</p>` : ''),
-      person.contact_email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.contact_email) ? `<p><strong>E-mail:</strong> <a href="mailto:${escapeHTML(person.contact_email)}">${escapeHTML(person.contact_email)}</a></p>` : '',
       person.contact_social ? `<p><strong>Rede social:</strong> ${person.contact_social_url ? link(person.contact_social_url, person.contact_social) : escapeHTML(person.contact_social)}</p>` : '',
       person.research_project ? `<p><strong>Projeto de pesquisa:</strong> ${escapeHTML(person.research_project)} ${link(person.research_project_url, 'Acessar projeto')}</p>` : '',
       person.experience ? `<p><strong>Experiência como mentora:</strong> ${escapeHTML(person.experience)}</p>` : '',
       person.message ? `<blockquote class="profile-message">${escapeHTML(person.message)}</blockquote>` : '',
       person.external_url ? `<p>${link(person.external_url, person.external_label || 'Outro link')}</p>` : ''
     ].filter(Boolean).join('');
-    return `<article class="public-profile-card" role="listitem">${photo}<div class="public-profile-copy"><h3>${escapeHTML(person.name)}</h3>${person.role ? `<p class="profile-role">${escapeHTML(person.role)}</p>` : ''}${person.area ? `<p class="profile-area">${escapeHTML(person.area)}</p>` : ''}${areas.length ? `<p class="profile-area">Também atua em: ${areas.map(escapeHTML).join(', ')}</p>` : ''}${person.bio ? `<p>${escapeHTML(person.bio)}</p>` : ''}${details ? `<div class="profile-extra">${details}</div>` : ''}</div></article>`;
+    const more = details ? `<details class="profile-extra"><summary>Mais sobre a mentora</summary><div class="profile-extra-content">${details}</div></details>` : '';
+    const footer = email ? `<footer class="profile-card-footer"><a class="profile-email" href="mailto:${escapeHTML(email)}" aria-label="Enviar e-mail para ${escapeHTML(person.name)}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.75 6.75h16.5v10.5H3.75z"/><path d="m4.5 7.5 7.5 6 7.5-6"/></svg><span>${escapeHTML(email)}</span></a></footer>` : '';
+    return `<article class="public-profile-card" role="listitem">${photo}<div class="public-profile-copy"><h3>${escapeHTML(person.name)}</h3>${person.role ? `<p class="profile-role">${escapeHTML(person.role)}</p>` : ''}${person.area ? `<p class="profile-area">${escapeHTML(person.area)}</p>` : ''}${areas.length ? `<p class="profile-area">Também atua em: ${areas.map(escapeHTML).join(', ')}</p>` : ''}${person.bio ? `<p class="profile-bio">${escapeHTML(person.bio)}</p>` : ''}${more}${footer}</div></article>`;
   };
   const load = async (audience, targetId, emptyId, edition = '') => {
     const target = document.getElementById(targetId), empty = document.getElementById(emptyId);
