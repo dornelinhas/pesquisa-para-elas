@@ -24,9 +24,14 @@ export default async function handler(req, res) {
 
   if (req.method === 'POST' && req.query?.acao === 'foto') {
     const m = /^data:image\/(webp|jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body?.data || ''));
-    if (!m || m[2].length > 4_000_000) return res.status(400).json({ error: 'Imagem inválida ou grande demais.' });
+    if (!m || m[2].length > 3_600_000) return res.status(400).json({ error: 'Imagem inválida ou grande demais. Escolha uma foto menor e tente novamente.' });
     const name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${m[1]}`;
-    const r = await fetch(`${url}/storage/v1/object/site/${name}`, { method: 'POST', headers: { apikey: key, Authorization: `Bearer ${s.token}`, 'Content-Type': `image/${m[1]}` }, body: Buffer.from(m[2], 'base64') });
+    let r;
+    try {
+      r = await fetch(`${url}/storage/v1/object/site/${name}`, { method: 'POST', headers: { apikey: key, Authorization: `Bearer ${s.token}`, 'Content-Type': `image/${m[1]}`, 'Cache-Control': '3600' }, body: Buffer.from(m[2], 'base64'), signal: AbortSignal.timeout(15000) });
+    } catch {
+      return res.status(502).json({ error: 'Não foi possível conectar ao armazenamento da foto. Verifique a internet e tente novamente.' });
+    }
     return r.ok ? res.status(201).json({ url: `${url}/storage/v1/object/public/site/${name}` }) : fail(r);
   }
 
@@ -56,12 +61,27 @@ export default async function handler(req, res) {
     if (typeof row.public_authorized !== 'boolean' || typeof row.visible !== 'boolean' || (row.visible && !row.public_authorized)) return res.status(400).json({ error: 'Registre a autorização antes de mostrar o perfil.' });
     if (row.photo_url && !String(row.photo_url).toLowerCase().startsWith('https://')) return res.status(400).json({ error: 'A foto deve usar um endereço seguro https://.' });
     if (row.photo_url && !String(row.photo_alt || '').trim()) return res.status(400).json({ error: 'Descreva a foto para acessibilidade.' });
-    if (String(row.bio || '').length > 2000 || String(row.photo_alt || '').length > 240) return res.status(400).json({ error: 'Um dos campos ultrapassou o limite de caracteres.' });
+    const limits = { bio: 2000, linkedin_description: 1000, contact_social: 160, research_project: 2000, experience: 2000, message: 1500, external_label: 120, photo_alt: 240 };
+    if (Object.entries(limits).some(([key, limit]) => String(row[key] || '').length > limit)) return res.status(400).json({ error: 'Um dos campos ultrapassou o limite de caracteres.' });
+    const urls = ['linkedin_url', 'contact_social_url', 'research_project_url', 'external_url'];
+    if (urls.some(key => row[key] && !/^https:\/\//i.test(String(row[key]).trim()))) return res.status(400).json({ error: 'Os links do perfil precisam começar com https://.' });
+    if (row.contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(row.contact_email).trim())) return res.status(400).json({ error: 'Confira o e-mail de contato.' });
     row = {
       id: row.id, audience: row.audience, name: row.name.trim(),
       role: String(row.role || '').trim() || null, area: String(row.area || '').trim() || null,
       areas: Array.isArray(row.areas) ? row.areas.map(x => String(x).trim()).filter(Boolean).slice(0,20) : [],
       bio: String(row.bio || '').trim() || null, photo_url: String(row.photo_url || '').trim() || null,
+      linkedin_description: String(row.linkedin_description || '').trim() || null,
+      linkedin_url: String(row.linkedin_url || '').trim() || null,
+      contact_email: String(row.contact_email || '').trim() || null,
+      contact_social: String(row.contact_social || '').trim() || null,
+      contact_social_url: String(row.contact_social_url || '').trim() || null,
+      research_project: String(row.research_project || '').trim() || null,
+      research_project_url: String(row.research_project_url || '').trim() || null,
+      experience: String(row.experience || '').trim() || null,
+      message: String(row.message || '').trim() || null,
+      external_url: String(row.external_url || '').trim() || null,
+      external_label: String(row.external_label || '').trim() || null,
       photo_alt: String(row.photo_alt || '').trim() || null, public_authorized: row.public_authorized,
       visible: row.visible, sort_order: Math.max(0, Math.min(10000, Number(row.sort_order) || 0))
     };
