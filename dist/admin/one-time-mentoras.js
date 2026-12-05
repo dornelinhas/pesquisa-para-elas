@@ -21,7 +21,7 @@ async function runBatch(){
   let all;
   try{all=await api('/api/admin?tabela=pessoas')}catch(e){$('#report').textContent='Falha ao ler os perfis existentes: '+e.message;$('#import').disabled=false;$('#preview').disabled=false;return}
   const mentors=all.filter(p=>p.audience==='mentora');
-  const emailMatches=(email)=>mentors.filter(p=>String(p.contact_email||'').toLowerCase().split(/[\\s,;]+/).includes(String(email).toLowerCase()));
+  const emailMatches=(email)=>mentors.filter(p=>String(p.contact_email||'').toLowerCase().split(/[\s,;]+/).includes(String(email).toLowerCase()));
   for(let i=0;i<profiles.length;i++){
     const p=profiles[i], label='Linha '+p.source_row+' ('+p.name+')';
     try{
@@ -29,7 +29,7 @@ async function runBatch(){
       if(matches.length>1)throw new Error('Mais de um perfil existente usa este e-mail.');
       let old=matches[0]||null;
       if(p.existing_id&&(!old||old.id!==p.existing_id))throw new Error('O perfil existente da Pró Dai não foi localizado pelo e-mail; atualização interrompida por segurança.');
-      if(old&&String(old.name).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase()==='pro dai'&&p.name!=='Pró Dai')throw new Error('O e-mail corresponde ao perfil protegido da Pró Dai, mas o nome recebido não corresponde.');
+      if(old&&old.name==='Pró Dai'&&p.name!=='Pró Dai')throw new Error('O e-mail corresponde ao perfil protegido da Pró Dai, mas o nome recebido não corresponde.');
       const id=old?.id||crypto.randomUUID();
       let photoUrl=old?.photo_url||null;
       if(p.photo_drive_url){
