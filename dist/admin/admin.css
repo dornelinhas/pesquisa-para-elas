@@ -67,6 +67,11 @@ details>form{padding:6px 18px 18px;border-top:1px solid #eee8f3}
 .person-fields label{display:flex;flex-direction:column;gap:5px;margin:10px 0;font-weight:600;color:#3d176f}
 .person-fields input,.person-fields textarea{width:100%;font-weight:400;color:var(--ink)}
 .person-fields textarea{min-height:96px}
+.edition-options{grid-column:1/-1;margin:12px 0;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:#fbfaff}
+.edition-options legend{padding:0 5px;font-weight:700;color:var(--purple-2)}
+.edition-options label{display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:500;color:var(--ink)}
+.edition-options input[type=checkbox]{width:18px;height:18px;min-height:0;accent-color:var(--purple)}
+.edition-options small{display:block;color:var(--muted);font-size:.86rem}
 .foto-bloco{display:grid;grid-template-columns:minmax(150px,200px) 1fr;gap:16px;align-items:start}
 .profile-image-preview{aspect-ratio:4/3;border:1.5px dashed #b9a7d1;border-radius:14px;background:#faf8fd;display:grid;place-items:center;overflow:hidden;color:var(--muted);text-align:center;padding:10px}
 .profile-image-preview img{width:100%;height:100%;object-fit:cover;border-radius:10px}

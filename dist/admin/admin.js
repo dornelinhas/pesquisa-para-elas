@@ -156,6 +156,8 @@ function profileCard(row, open = false) {
   const val = (key, fallback = '') => row[key] ?? fallback;
   const check = (key, fallback) => (row[key] ?? fallback) ? ' checked' : '';
   const areas = Array.isArray(row.areas) ? row.areas.join(', ') : '';
+  const editions = Array.isArray(row.editions) ? row.editions : [];
+  const editionOptions = row.audience === 'equipe' ? '' : `<fieldset class="edition-options wide"><legend>Em quais edições este perfil pode aparecer?</legend><label><input type="checkbox" name="editions" value="2026"${editions.includes('2026') ? ' checked' : ''}> Edição 2026</label><label><input type="checkbox" name="include_future_editions"${row.include_future_editions ? ' checked' : ''}> Próximas edições (a partir de 2027)</label><small>O perfil só aparece se a autorização e a opção de exibição também estiverem ativadas.</small></fieldset>`;
   const publicStatus = row.public_authorized && row.visible ? 'Visível ao público' : 'Privado até autorização e publicação';
   return `<details class="person-card"${open ? ' open' : ''} data-profile-card>
     <summary><span>${esc(row.name || 'Novo perfil')}</span><small>${esc(publicStatus)} · ${esc(PEOPLE[row.audience])}</small></summary>
@@ -166,6 +168,7 @@ function profileCard(row, open = false) {
         <label>Área ou tema<input name="area" maxlength="200" value="${esc(val('area'))}" placeholder="Ex.: Ciências biológicas"></label>
         <label class="wide">Áreas adicionais<textarea name="areas" rows="2" placeholder="Separe por vírgulas">${esc(areas)}</textarea></label>
         <label class="wide">Mini bio<textarea name="bio" maxlength="2000" rows="4" placeholder="Apresente a pessoa em poucas linhas">${esc(val('bio'))}</textarea></label>
+        ${editionOptions}
         <label class="wide">Descrição para o LinkedIn<textarea name="linkedin_description" maxlength="1000" rows="3" placeholder="Como ela gostaria de apresentar sua trajetória profissional">${esc(val('linkedin_description'))}</textarea></label>
         <label>Perfil no LinkedIn<input name="linkedin_url" type="url" maxlength="1000" value="${esc(val('linkedin_url'))}" placeholder="https://www.linkedin.com/in/..."></label>
         <label>E-mail para contato<input name="contact_email" type="email" maxlength="254" value="${esc(val('contact_email'))}" placeholder="nome@email.com"></label>
@@ -191,7 +194,7 @@ function profileCard(row, open = false) {
 function newProfile(audience) {
   const id = crypto.randomUUID();
   const host = document.querySelector(`[data-people-list="${audience}"]`);
-  host.insertAdjacentHTML('afterbegin', profileCard({ id, audience, visible: false, public_authorized: false, sort_order: 0 }, true));
+  host.insertAdjacentHTML('afterbegin', profileCard({ id, audience, visible: false, public_authorized: false, editions: ['2026'], include_future_editions: false, sort_order: 0 }, true));
   const card = host.querySelector('[data-profile-card]');
   bindProfileCards(card);
   card?.querySelector('input[name="name"]')?.focus();
@@ -209,6 +212,8 @@ function bindProfileCards(root = document) {
         role: field('role').value.trim() || null,
         area: field('area').value.trim() || null,
         areas,
+        editions: [...form.querySelectorAll('[name="editions"]:checked')].map(input => input.value),
+        include_future_editions: field('include_future_editions')?.checked || false,
         bio: field('bio').value.trim() || null,
         linkedin_description: field('linkedin_description').value.trim() || null,
         linkedin_url: field('linkedin_url').value.trim() || null,
