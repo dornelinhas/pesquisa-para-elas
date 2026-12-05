@@ -42,11 +42,24 @@ export default async function handler(req, res) {
     const mime = String(source.headers.get('content-type') || '').split(';')[0].toLowerCase();
     const extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
     if (!extensions[mime]) return res.status(415).json({ error: 'O link do Drive não retornou uma imagem JPG, PNG ou WEBP. Confirme o compartilhamento e o tipo do arquivo.' });
+    const maxBytes = 8 * 1024 * 1024;
     const length = Number(source.headers.get('content-length') || 0);
-    if (length > 8 * 1024 * 1024) return res.status(413).json({ error: 'A foto excede o limite de 8 MB.' });
+    if (length > maxBytes) return res.status(413).json({ error: 'A foto excede o limite de 8 MB.' });
     let bytes;
-    try { bytes = Buffer.from(await source.arrayBuffer()); } catch (error) { return res.status(502).json({ error: `Falha ao ler a foto baixada: ${error.message}` }); }
-    if (!bytes.length || bytes.length > 8 * 1024 * 1024) return res.status(413).json({ error: 'A foto está vazia ou excede o limite de 8 MB.' });
+    try {
+      const reader = source.body?.getReader();
+      if (!reader) return res.status(502).json({ error: 'Não foi possível ler os dados da foto baixada.' });
+      const chunks = []; let total = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > maxBytes) { await reader.cancel(); return res.status(413).json({ error: 'A foto excede o limite de 8 MB.' }); }
+        chunks.push(Buffer.from(value));
+      }
+      bytes = Buffer.concat(chunks, total);
+    } catch (error) { return res.status(502).json({ error: `Falha ao ler a foto baixada: ${error.message}` }); }
+    if (!bytes.length) return res.status(422).json({ error: 'A foto baixada está vazia.' });
     const digest = createHash('sha256').update(`${profileId}:${driveId}`).digest('hex').slice(0, 32);
     const objectPath = `mentoras/import-${digest}.${extensions[mime]}`;
     let uploaded;
@@ -64,6 +77,7 @@ export default async function handler(req, res) {
     if (!uploaded.ok) return fail(uploaded);
     return res.status(201).json({ url: `${url}/storage/v1/object/public/site/${objectPath}` });
   }
+
 
   if (req.method === 'POST' && req.query?.acao === 'foto') {
     const m = /^data:image\/(webp|jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body?.data || ''));
