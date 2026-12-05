@@ -33,11 +33,33 @@ const pick = el => { selected?.classList.remove('editor-sel'); selected = el; el
 const SECTION = '<section class="py-14 border-b-2 border-on-surface"><div class="max-w-6xl mx-auto px-5 md:px-8 flex flex-col gap-4"><h2 class="font-headline text-headline-lg">Título da nova seção</h2><p class="text-body-lg">Escreva aqui.</p></div></section>';
 
 async function shrink(file) {
-  const img = await createImageBitmap(file);
-  const k = Math.min(1, 1400 / Math.max(img.width, img.height));
-  const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k;
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  return c.toDataURL('image/webp', 0.85);
+  let img, objectUrl;
+  try {
+    if (typeof createImageBitmap === 'function') {
+      try { img = await createImageBitmap(file); } catch {}
+    }
+    if (!img) {
+      objectUrl = URL.createObjectURL(file);
+      img = await new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error('Não consegui abrir esta imagem. Tente uma foto em JPG, PNG ou WEBP.'));
+        image.src = objectUrl;
+      });
+    }
+    const k = Math.min(1, 1200 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+    const ctx = c.getContext('2d');
+    if (!ctx) throw new Error('Este navegador não conseguiu preparar a imagem.');
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    let data = c.toDataURL('image/webp', 0.78);
+    if (data.length > 3_500_000) data = c.toDataURL('image/webp', 0.62);
+    if (data.length > 3_500_000) throw new Error('A foto ainda ficou muito grande. Escolha uma imagem menor e tente novamente.');
+    return data;
+  } finally {
+    img?.close?.();
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }
 }
 $('#arquivo').onchange = e => run(async () => {
   const file = e.target.files[0]; if (!file) return;
@@ -140,15 +162,26 @@ function profileCard(row, open = false) {
     <form data-audience="${esc(row.audience)}" data-id="${esc(row.id)}">
       <div class="person-fields">
         <label>Nome<input name="name" maxlength="120" required value="${esc(val('name'))}"></label>
-        <label>Função ou vínculo<input name="role" maxlength="160" value="${esc(val('role'))}" placeholder="Ex.: Coordenação"></label>
+        <label>Função ou vínculo<input name="role" maxlength="160" value="${esc(val('role', row.audience === 'mentora' ? 'Mentora' : ''))}" placeholder="Ex.: Mentora"></label>
         <label>Área ou tema<input name="area" maxlength="200" value="${esc(val('area'))}" placeholder="Ex.: Ciências biológicas"></label>
         <label class="wide">Áreas adicionais<textarea name="areas" rows="2" placeholder="Separe por vírgulas">${esc(areas)}</textarea></label>
         <label class="wide">Mini bio<textarea name="bio" maxlength="2000" rows="4" placeholder="Apresente a pessoa em poucas linhas">${esc(val('bio'))}</textarea></label>
-        <div class="foto-bloco wide"><div class="profile-image-preview" data-profile-preview aria-live="polite">${String(val('photo_url')||'').startsWith('https://') ? `<img src="${esc(val('photo_url'))}" alt="" loading="lazy">` : '<span>A prévia da foto aparece aqui.</span>'}</div><div><label class="dropzone" data-dropzone tabindex="0"><strong>Enviar foto</strong><small>Arraste uma imagem para cá ou clique para escolher (PNG, JPG ou WEBP)</small><input type="file" accept="image/png,image/jpeg,image/webp" data-profile-photo></label><label>Descrição da foto (texto alternativo)<input name="photo_alt" maxlength="240" value="${esc(val('photo_alt'))}" placeholder="Descreva a imagem para leitores de tela"></label><label>Ou cole um endereço de imagem (https://)<input name="photo_url" type="url" maxlength="1000" value="${esc(val('photo_url'))}" placeholder="https://..."></label></div></div>
+        <label class="wide">Descrição para o LinkedIn<textarea name="linkedin_description" maxlength="1000" rows="3" placeholder="Como ela gostaria de apresentar sua trajetória profissional">${esc(val('linkedin_description'))}</textarea></label>
+        <label>Perfil no LinkedIn<input name="linkedin_url" type="url" maxlength="1000" value="${esc(val('linkedin_url'))}" placeholder="https://www.linkedin.com/in/..."></label>
+        <label>E-mail para contato<input name="contact_email" type="email" maxlength="254" value="${esc(val('contact_email'))}" placeholder="nome@email.com"></label>
+        <label>Rede social ou perfil<input name="contact_social" maxlength="160" value="${esc(val('contact_social'))}" placeholder="Ex.: @perfil no Instagram"></label>
+        <label>Link da rede social<input name="contact_social_url" type="url" maxlength="1000" value="${esc(val('contact_social_url'))}" placeholder="https://..."></label>
+        <label class="wide">Projeto de pesquisa já escrito<textarea name="research_project" maxlength="2000" rows="3" placeholder="Título e breve apresentação do projeto, se quiser compartilhar">${esc(val('research_project'))}</textarea></label>
+        <label>Link do projeto de pesquisa<input name="research_project_url" type="url" maxlength="1000" value="${esc(val('research_project_url'))}" placeholder="https://..."></label>
+        <label class="wide">Experiência como mentora<textarea name="experience" maxlength="2000" rows="3" placeholder="Como foi ou está sendo a experiência dela como mentora">${esc(val('experience'))}</textarea></label>
+        <label class="wide">Mensagem para quem está chegando<textarea name="message" maxlength="1500" rows="3" placeholder="Uma mensagem para as novas participantes">${esc(val('message'))}</textarea></label>
+        <label>Outro link que deseja compartilhar<input name="external_url" type="url" maxlength="1000" value="${esc(val('external_url'))}" placeholder="https://..."></label>
+        <label>Nome do outro link<input name="external_label" maxlength="120" value="${esc(val('external_label'))}" placeholder="Ex.: Portfólio, artigo ou site"></label>
+        <div class="foto-bloco wide"><div class="profile-image-preview" data-profile-preview aria-live="polite">${String(val('photo_url')||'').startsWith('https://') ? `<img src="${esc(val('photo_url'))}" alt="" loading="lazy">` : '<span>A prévia da foto aparece aqui.</span>'}</div><div><label class="dropzone" data-dropzone tabindex="0"><strong>Enviar foto</strong><small>Arraste uma imagem para cá ou clique para escolher (JPG, PNG, WEBP ou imagem da galeria)</small><input type="file" accept="image/*" data-profile-photo></label><label>Descrição da foto (texto alternativo)<input name="photo_alt" maxlength="240" value="${esc(val('photo_alt'))}" placeholder="Descreva a imagem para leitores de tela"></label><label>Ou cole um endereço de imagem (https://)<input name="photo_url" type="url" maxlength="1000" value="${esc(val('photo_url'))}" placeholder="https://..."></label></div></div>
         <label>Ordem no mural<input name="sort_order" type="number" min="0" step="1" value="${esc(val('sort_order', 0))}"></label>
       </div>
       <div class="person-flags">
-        <label><input name="public_authorized" type="checkbox"${check('public_authorized', false)}> Autorização de publicação registrada para nome, bio e foto</label>
+        <label><input name="public_authorized" type="checkbox"${check('public_authorized', false)}> Autorização registrada para publicar estes dados no site: nome, bio, foto, contato, projeto e mensagem</label>
         <label><input name="visible" type="checkbox"${check('visible', false)}> Mostrar no site e no mural do grupo</label>
       </div>
       <div class="person-actions"><button class="forte" type="submit">Salvar perfil</button><button type="button" data-person-delete>Excluir perfil</button></div>
@@ -159,14 +192,16 @@ function newProfile(audience) {
   const id = crypto.randomUUID();
   const host = document.querySelector(`[data-people-list="${audience}"]`);
   host.insertAdjacentHTML('afterbegin', profileCard({ id, audience, visible: false, public_authorized: false, sort_order: 0 }, true));
-  host.querySelector('input[name="name"]')?.focus();
+  const card = host.querySelector('[data-profile-card]');
+  bindProfileCards(card);
+  card?.querySelector('input[name="name"]')?.focus();
 }
-function bindProfileCards() {
-  document.querySelectorAll('[data-profile-card] form').forEach(form => {
+function bindProfileCards(root = document) {
+  root?.querySelectorAll('[data-profile-card] form').forEach(form => {
     form.onsubmit = event => {
       event.preventDefault();
       const field = name => form.querySelector(`[name="${name}"]`);
-      const areas = field('areas').value.split(/[;,\\n]/).map(x => x.trim()).filter(Boolean);
+      const areas = field('areas').value.split(/[;,\n]+/).map(x => x.trim()).filter(Boolean);
       const row = {
         id: form.dataset.id,
         audience: form.dataset.audience,
@@ -175,6 +210,17 @@ function bindProfileCards() {
         area: field('area').value.trim() || null,
         areas,
         bio: field('bio').value.trim() || null,
+        linkedin_description: field('linkedin_description').value.trim() || null,
+        linkedin_url: field('linkedin_url').value.trim() || null,
+        contact_email: field('contact_email').value.trim() || null,
+        contact_social: field('contact_social').value.trim() || null,
+        contact_social_url: field('contact_social_url').value.trim() || null,
+        research_project: field('research_project').value.trim() || null,
+        research_project_url: field('research_project_url').value.trim() || null,
+        experience: field('experience').value.trim() || null,
+        message: field('message').value.trim() || null,
+        external_url: field('external_url').value.trim() || null,
+        external_label: field('external_label').value.trim() || null,
         photo_url: field('photo_url').value.trim() || null,
         photo_alt: field('photo_alt').value.trim() || null,
         public_authorized: field('public_authorized').checked,
@@ -191,7 +237,11 @@ function bindProfileCards() {
       run(async () => { await api('/api/admin?tabela=pessoas', 'DELETE', { row: { id: form.dataset.id } }); await showPeople(await api('/api/admin?tabela=pessoas')); }, 'Perfil excluído.');
     });
     const preview = form.querySelector('[data-profile-preview]');
-    const updatePreview = () => { const value = form.querySelector('[name="photo_url"]').value.trim(); preview.innerHTML = value.startsWith('https://') ? `<img src="${esc(value)}" alt="" loading="lazy">` : '<span>A prévia da imagem aparece aqui.</span>'; };
+    const updatePreview = () => {
+      const value = form.querySelector('[name="photo_url"]').value.trim();
+      preview.innerHTML = value.startsWith('https://') ? `<img src="${esc(value)}" alt="" loading="lazy">` : '<span>A prévia da imagem aparece aqui.</span>';
+      if (preview.dataset.objectUrl) { URL.revokeObjectURL(preview.dataset.objectUrl); delete preview.dataset.objectUrl; }
+    };
     form.querySelector('[name="photo_url"]').addEventListener('input', updatePreview);
     const drop = form.querySelector('[data-dropzone]');
     if (drop) { ['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('sobre'); })); ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('sobre'); })); drop.addEventListener('drop', e => { const input = drop.querySelector('input'); if (e.dataTransfer.files[0]) { input.files = e.dataTransfer.files; input.dispatchEvent(new Event('change')); } }); }
@@ -199,18 +249,26 @@ function bindProfileCards() {
       const file = event.target.files[0];
       if (!file) return;
       const alt = form.querySelector('[name="photo_alt"]');
-      if (!alt.value.trim()) return say('Escreva a descrição da foto antes de enviar a imagem.');
-      const { url } = await api('/api/admin?acao=foto', 'POST', { data: await shrink(file) });
-      form.querySelector('[name="photo_url"]').value = url;
-      updatePreview();
-      event.target.value = '';
+      if (!alt.value.trim()) alt.value = `Foto de ${form.querySelector('[name="name"]').value.trim() || (form.dataset.audience === 'mentora' ? 'mentora' : 'participante')}`;
+      const previewUrl = URL.createObjectURL(file);
+      if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+      preview.dataset.objectUrl = previewUrl;
+      preview.innerHTML = `<img src="${esc(previewUrl)}" alt="Prévia da foto selecionada">`;
+      try {
+        const { url } = await api('/api/admin?acao=foto', 'POST', { data: await shrink(file) });
+        form.querySelector('[name="photo_url"]').value = url;
+        updatePreview();
+        say('Foto enviada. Agora salve o perfil para aplicar.');
+      } finally {
+        event.target.value = '';
+      }
     }, 'Foto enviada. Salve o perfil para aplicar.'));
   });
 }
 async function showPeople(rows) {
   const box = $('#dados');
   const groups = Object.fromEntries(Object.keys(PEOPLE).map(a => [a, rows.filter(r => r.audience === a).sort((x,y) => (x.sort_order||0)-(y.sort_order||0)||String(x.name).localeCompare(String(y.name),'pt-BR'))]));
-  box.innerHTML = `<div class="people-intro"><h1>Pessoas e murais</h1><p>Edite os cards da equipe, das mentoras e das mentoradas aqui. Um perfil só aparece publicamente quando a autorização está marcada e a opção de exibição está ligada.</p><p class="people-note">Os 30 perfis de mentoras já existentes foram preservados para revisão nesta área. Como a autorização individual não estava registrada no painel, os perfis ficam privados até a equipe marcar a autorização.</p></div>${Object.entries(PEOPLE).map(([audience,title]) => `<section class="people-group"><div class="people-group-head"><div><h2>${esc(title)}</h2><p>${groups[audience].length ? `${groups[audience].length} perfis cadastrados` : 'Em breve: adicione perfis quando tiver os dados e a autorização.'}</p></div><button class="forte" type="button" data-profile-add="${audience}">Adicionar perfil</button></div><div data-people-list="${audience}">${groups[audience].map(row => profileCard(row)).join('')}</div></section>`).join('')}`;
+  box.innerHTML = `<div class="people-intro"><h1>Pessoas e murais</h1><p>Cadastre a equipe, as mentoras e as mentoradas individualmente. Preencha os dados que cada pessoa quiser compartilhar; a foto mostra uma prévia logo após a seleção. O perfil público só aparece quando a autorização está marcada e a opção de exibição está ligada.</p><p class="people-note">Os dados de contato, projetos e mensagens também serão exibidos no perfil público quando você autorizar e publicar.</p></div>${Object.entries(PEOPLE).map(([audience,title]) => `<section class="people-group"><div class="people-group-head"><div><h2>${esc(title)}</h2><p>${groups[audience].length ? `${groups[audience].length} perfis cadastrados` : 'Nenhum perfil cadastrado. Adicione cada pessoa individualmente.'}</p></div><button class="forte" type="button" data-profile-add="${audience}">Adicionar perfil</button></div><div data-people-list="${audience}">${groups[audience].map(row => profileCard(row)).join('')}</div></section>`).join('')}`;
   box.querySelectorAll('[data-profile-add]').forEach(button => button.onclick = () => newProfile(button.dataset.profileAdd));
   bindProfileCards();
 }
