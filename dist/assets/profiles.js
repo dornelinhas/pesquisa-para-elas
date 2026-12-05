@@ -38,15 +38,7 @@
   const state = { view: '', returnFocus: null, listTrigger: null, profileIndex: -1, profileFromList: false, previousOverflow: '' };
   let allMentors = [];
 
-  const bindGrid = (grid, profiles, fromModal = false) => {
-    grid._profiles = profiles;
-    grid.addEventListener('click', event => {
-      const button = event.target.closest('.public-profile-card[data-profile-index]');
-      if (!button || !grid.contains(button)) return;
-      const person = grid._profiles[Number(button.dataset.profileIndex)];
-      if (person) openProfile(person, button, fromModal, Number(button.dataset.profileIndex));
-    });
-  };
+  const bindGrid = (grid, profiles) => { grid._profiles = profiles; };
 
   const extrasMarkup = person => {
     const items = [
@@ -97,6 +89,17 @@
     renderProfile(person);
     showModal();
   };
+
+  document.addEventListener('click', event => {
+    const button = event.target.closest?.('.public-profile-card[data-profile-index]');
+    if (!button) return;
+    const grid = button.closest('.profile-grid');
+    const profiles = grid?._profiles;
+    const index = Number(button.dataset.profileIndex);
+    const person = Array.isArray(profiles) ? profiles[index] : null;
+    if (!person) return;
+    openProfile(person, button, Boolean(grid.classList.contains('profile-modal-grid')), index);
+  });
 
   const fetchMentorsIfNeeded = async () => {
     if (allMentors.length) return;

@@ -1,5 +1,6 @@
 // Edição dos dados dos painéis (semanas, agenda, links, formulários), propostas e envio de fotos
 import { env, session, sameOrigin } from './_lib.js';
+import { createHash } from 'node:crypto';
 const TABLES = {
   semanas: { t: 'ppe_weeks', order: 'number', id: ['number'] },
   agenda: { t: 'ppe_events', order: 'event_date', id: ['id'] },
@@ -21,6 +22,62 @@ export default async function handler(req, res) {
     try { const body = await response?.json(); detail = body?.message || body?.details || body?.hint || ''; } catch {}
     return res.status(502).json({ error: detail ? `O banco recusou: ${detail}` : 'O banco recusou a alteração. Revise os campos e tente novamente.' });
   };
+
+  if (req.method === 'POST' && req.query?.acao === 'foto-drive') {
+    let drive;
+    try { drive = new URL(String(req.body?.drive_url || '')); } catch { return res.status(400).json({ error: 'O link da foto do Drive é inválido.' }); }
+    if (!['drive.google.com', 'docs.google.com'].includes(drive.hostname)) return res.status(400).json({ error: 'A foto precisa vir de um link do Google Drive.' });
+    const driveId = drive.searchParams.get('id') || drive.pathname.match(/\/file\/d\/([^/]+)/)?.[1] || '';
+    const profileId = String(req.body?.profile_id || '');
+    if (!/^[A-Za-z0-9_-]{10,200}$/.test(driveId)) return res.status(400).json({ error: 'Não encontrei o ID do arquivo no link do Drive.' });
+    if (!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(profileId)) return res.status(400).json({ error: 'ID do perfil inválido para anexar a foto.' });
+    let source;
+    try {
+      source = await fetch(`https://drive.google.com/uc?export=download&id=${encodeURIComponent(driveId)}`, { redirect: 'follow', signal: AbortSignal.timeout(20000) });
+    } catch (error) {
+      console.error('[Admin] Falha ao baixar foto do Google Drive', error);
+      return res.status(502).json({ error: 'Não foi possível baixar a foto do Google Drive. Confira se ela está compartilhada com quem tem o link.' });
+    }
+    if (!source.ok) return res.status(502).json({ error: `O Google Drive não permitiu baixar a foto (HTTP ${source.status}). Confira o compartilhamento do arquivo.` });
+    const mime = String(source.headers.get('content-type') || '').split(';')[0].toLowerCase();
+    const extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+    if (!extensions[mime]) return res.status(415).json({ error: 'O link do Drive não retornou uma imagem JPG, PNG ou WEBP. Confirme o compartilhamento e o tipo do arquivo.' });
+    const maxBytes = 8 * 1024 * 1024;
+    const length = Number(source.headers.get('content-length') || 0);
+    if (length > maxBytes) return res.status(413).json({ error: 'A foto excede o limite de 8 MB.' });
+    let bytes;
+    try {
+      const reader = source.body?.getReader();
+      if (!reader) return res.status(502).json({ error: 'Não foi possível ler os dados da foto baixada.' });
+      const chunks = []; let total = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > maxBytes) { await reader.cancel(); return res.status(413).json({ error: 'A foto excede o limite de 8 MB.' }); }
+        chunks.push(Buffer.from(value));
+      }
+      bytes = Buffer.concat(chunks, total);
+    } catch (error) { return res.status(502).json({ error: `Falha ao ler a foto baixada: ${error.message}` }); }
+    if (!bytes.length) return res.status(422).json({ error: 'A foto baixada está vazia.' });
+    const digest = createHash('sha256').update(`${profileId}:${driveId}`).digest('hex').slice(0, 32);
+    const objectPath = `mentoras/import-${digest}.${extensions[mime]}`;
+    let uploaded;
+    try {
+      uploaded = await fetch(`${url}/storage/v1/object/site/${objectPath}`, {
+        method: 'POST',
+        headers: { apikey: key, Authorization: `Bearer ${s.token}`, 'Content-Type': mime, 'Cache-Control': '3600', 'x-upsert': 'true' },
+        body: bytes,
+        signal: AbortSignal.timeout(20000)
+      });
+    } catch (error) {
+      console.error('[Admin] Falha ao gravar foto do Drive no Supabase Storage', error);
+      return res.status(502).json({ error: `Não foi possível enviar a foto ao armazenamento: ${error.message}` });
+    }
+    if (!uploaded.ok) return fail(uploaded);
+    return res.status(201).json({ url: `${url}/storage/v1/object/public/site/${objectPath}` });
+  }
+
 
   if (req.method === 'POST' && req.query?.acao === 'foto') {
     const m = /^data:image\/(webp|jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body?.data || ''));
@@ -87,6 +144,15 @@ export default async function handler(req, res) {
       photo_alt: String(row.photo_alt || '').trim() || null, public_authorized: row.public_authorized,
       visible: row.visible, sort_order: Math.max(0, Math.min(10000, Number(row.sort_order) || 0))
     };
+  }
+  if (cfg.t === 'ppe_profiles' && req.method === 'PUT') {
+    const params = new URLSearchParams({ select: 'id', audience: `eq.${row.audience}`, sort_order: `eq.${row.sort_order}`, id: `neq.${row.id}` });
+    let duplicate;
+    try { duplicate = await fetch(`${url}/rest/v1/ppe_profiles?${params}`, { headers, signal: AbortSignal.timeout(7000) }); }
+    catch (error) { console.error('[Admin] Falha ao conferir a ordem do perfil', error); return res.status(502).json({ error: `Não foi possível conferir a ordem no mural: ${error.message}` }); }
+    if (!duplicate.ok) return fail(duplicate);
+    const sameOrder = await duplicate.json().catch(() => []);
+    if (sameOrder.length) return res.status(409).json({ error: `A ordem ${row.sort_order} já está em uso na seção ${row.audience}. Escolha outra ordem.` });
   }
   if (cfg.t === 'ppe_events') {
     if (!row.content || typeof row.content !== 'object' || Array.isArray(row.content)) return res.status(400).json({ error: 'Confira os dados do evento.' });
