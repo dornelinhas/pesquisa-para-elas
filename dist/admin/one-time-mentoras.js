@@ -58,7 +58,7 @@ async function runBatch(){
     'Lattes em branco': profiles.filter(p=>!p.external_url).map(p=>p.name),
     'Projeto em branco': profiles.filter(p=>!p.research_project).map(p=>p.name)
   };
-  $('#report').textContent='Concluído. Criados: '+report.created+' · Atualizados: '+report.updated+' · Falharam: '+report.errors.length+'\n\nErros:\n'+(report.errors.join('\n')||'Nenhum')+'\n\nFotos enviadas ('+report.photosUploaded.length+'):\n'+(report.photosUploaded.join(', ')||'Nenhuma')+'\n\nFotos pendentes ('+report.photosPending.length+'):\n'+(report.photosPending.join('\n')||'Nenhuma')+'\n\nE-mails adicionais:\n'+(report.secondaryEmails.join('\n')||'Nenhum')+'\n\nCampos em branco:\n'+Object.entries(blanks).map(([k,v])=>k+': '+(Array.isArray(v)?v.join(', '):v)).join('\n'));
+  $('#report').textContent='Concluído. Criados: '+report.created+' · Atualizados: '+report.updated+' · Falharam: '+report.errors.length+'\n\nErros:\n'+(report.errors.join('\n')||'Nenhum')+'\n\nFotos enviadas ('+report.photosUploaded.length+'):\n'+(report.photosUploaded.join(', ')||'Nenhuma')+'\n\nFotos pendentes ('+report.photosPending.length+'):\n'+(report.photosPending.join('\n')||'Nenhuma')+'\n\nE-mails adicionais:\n'+(report.secondaryEmails.join('\n')||'Nenhum')+'\n\nCampos em branco:\n'+Object.entries(blanks).map(([k,v])=>k+': '+(Array.isArray(v)?v.join(', '):v)).join('\n');
   console.log('[Lote único de mentoras] Relatório completo',report,blanks);
 }
 $('#preview').addEventListener('click',()=>{try{renderPreview()}catch(e){$('#report').textContent='Prévia interrompida: '+e.message;console.error('[Lote único de mentoras] Prévia inválida',e)}});
