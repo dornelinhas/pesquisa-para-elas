@@ -23,7 +23,7 @@
       person.message ? `<blockquote class="profile-message">${escapeHTML(person.message)}</blockquote>` : '',
       person.external_url ? `<p>${link(person.external_url, person.external_label || 'Outro link')}</p>` : ''
     ].filter(Boolean).join('');
-    const more = details ? `<details class="profile-extra"><summary>Mais sobre a mentora</summary><div class="profile-extra-content">${details}</div></details>` : '';
+    const more = details ? `<details class="profile-extra"><summary>Mais informações</summary><div class="profile-extra-content">${details}</div></details>` : '';
     const footer = email ? `<footer class="profile-card-footer"><a class="profile-email" href="mailto:${escapeHTML(email)}" aria-label="Enviar e-mail para ${escapeHTML(person.name)}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.75 6.75h16.5v10.5H3.75z"/><path d="m4.5 7.5 7.5 6 7.5-6"/></svg><span>${escapeHTML(email)}</span></a></footer>` : '';
     return `<article class="public-profile-card" role="listitem">${photo}<div class="public-profile-copy"><h3>${escapeHTML(person.name)}</h3>${person.role ? `<p class="profile-role">${escapeHTML(person.role)}</p>` : ''}${person.area ? `<p class="profile-area">${escapeHTML(person.area)}</p>` : ''}${areas.length ? `<p class="profile-area">Também atua em: ${areas.map(escapeHTML).join(', ')}</p>` : ''}${person.bio ? `<p class="profile-bio">${escapeHTML(person.bio)}</p>` : ''}${more}${footer}</div></article>`;
   };
