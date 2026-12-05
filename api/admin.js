@@ -118,13 +118,14 @@ export default async function handler(req, res) {
     if (typeof row.public_authorized !== 'boolean' || typeof row.visible !== 'boolean' || (row.visible && !row.public_authorized)) return res.status(400).json({ error: 'Registre a autorização antes de mostrar o perfil.' });
     if (row.photo_url && !String(row.photo_url).toLowerCase().startsWith('https://')) return res.status(400).json({ error: 'A foto deve usar um endereço seguro https://.' });
     if (row.photo_url && !String(row.photo_alt || '').trim()) return res.status(400).json({ error: 'Descreva a foto para acessibilidade.' });
-    const limits = { bio: 2000, linkedin_description: 1000, contact_social: 160, research_project: 2000, experience: 2000, message: 1500, external_label: 120, photo_alt: 240 };
+    const limits = { full_name: 160, bio: 2000, linkedin_description: 1000, contact_social: 160, research_project: 2000, experience: 2000, message: 1500, external_label: 120, photo_alt: 240 };
     if (Object.entries(limits).some(([key, limit]) => String(row[key] || '').length > limit)) return res.status(400).json({ error: 'Um dos campos ultrapassou o limite de caracteres.' });
     const urls = ['linkedin_url', 'contact_social_url', 'research_project_url', 'external_url'];
     if (urls.some(key => row[key] && !/^https:\/\//i.test(String(row[key]).trim()))) return res.status(400).json({ error: 'Os links do perfil precisam começar com https://.' });
     if (row.contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(row.contact_email).trim())) return res.status(400).json({ error: 'Confira o e-mail de contato.' });
     row = {
       id: row.id, audience: row.audience, name: row.name.trim(),
+      full_name: String(row.full_name || '').trim() || null,
       role: String(row.role || '').trim() || null, area: String(row.area || '').trim() || null,
       areas: Array.isArray(row.areas) ? row.areas.map(x => String(x).trim()).filter(Boolean).slice(0,20) : [],
       editions: Array.isArray(row.editions) ? [...new Set(row.editions.map(x => String(x).trim()).filter(x => /^20\d{2}$/.test(x)))].slice(0,20) : [],
