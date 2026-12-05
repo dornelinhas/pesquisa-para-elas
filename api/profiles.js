@@ -1,6 +1,6 @@
 import { env } from './_lib.js';
 
-const FIELDS = 'id,audience,name,role,area,areas,bio,photo_url,photo_alt,sort_order';
+const FIELDS = 'id,audience,name,role,area,areas,bio,linkedin_description,linkedin_url,contact_email,contact_social,contact_social_url,research_project,research_project_url,experience,message,external_url,external_label,photo_url,photo_alt,sort_order';
 const allowed = new Set(['equipe', 'mentora', 'mentorada']);
 
 export default async function handler(req, res) {
