@@ -25,11 +25,13 @@
     ].filter(Boolean).join('');
     return `<article class="public-profile-card" role="listitem">${photo}<div class="public-profile-copy"><h3>${escapeHTML(person.name)}</h3>${person.role ? `<p class="profile-role">${escapeHTML(person.role)}</p>` : ''}${person.area ? `<p class="profile-area">${escapeHTML(person.area)}</p>` : ''}${areas.length ? `<p class="profile-area">Também atua em: ${areas.map(escapeHTML).join(', ')}</p>` : ''}${person.bio ? `<p>${escapeHTML(person.bio)}</p>` : ''}${details ? `<div class="profile-extra">${details}</div>` : ''}</div></article>`;
   };
-  const load = async (audience, targetId, emptyId) => {
+  const load = async (audience, targetId, emptyId, edition = '') => {
     const target = document.getElementById(targetId), empty = document.getElementById(emptyId);
     if (!target) return;
     try {
-      const response = await fetch(`/api/profiles?audience=${encodeURIComponent(audience)}`, { headers: { Accept: 'application/json' } });
+      const query = new URLSearchParams({ audience });
+      if (edition) query.set('edition', edition);
+      const response = await fetch(`/api/profiles?${query}`, { headers: { Accept: 'application/json' } });
       const rows = response.ok ? await response.json() : [];
       const visible = Array.isArray(rows) ? rows.filter(row => row && row.name) : [];
       target.innerHTML = visible.map(card).join('');
@@ -43,6 +45,8 @@
     }
   };
   load('equipe','team-profiles','team-profiles-empty');
-  load('mentorada','mentees-profiles','mentees-profiles-empty');
-  load('mentora','mentors-profiles','mentors-profiles-empty');
+  load('mentorada','mentees-profiles','mentees-profiles-empty','2026');
+  load('mentora','mentors-profiles','mentors-profiles-empty','2026');
+  load('mentorada','edition-mentees-profiles','edition-mentees-empty','2026');
+  load('mentora','edition-mentors-profiles','edition-mentors-empty','2026');
 })();
