@@ -70,6 +70,8 @@ export default async function handler(req, res) {
       id: row.id, audience: row.audience, name: row.name.trim(),
       role: String(row.role || '').trim() || null, area: String(row.area || '').trim() || null,
       areas: Array.isArray(row.areas) ? row.areas.map(x => String(x).trim()).filter(Boolean).slice(0,20) : [],
+      editions: Array.isArray(row.editions) ? [...new Set(row.editions.map(x => String(x).trim()).filter(x => /^20\d{2}$/.test(x)))].slice(0,20) : [],
+      include_future_editions: row.include_future_editions === true,
       bio: String(row.bio || '').trim() || null, photo_url: String(row.photo_url || '').trim() || null,
       linkedin_description: String(row.linkedin_description || '').trim() || null,
       linkedin_url: String(row.linkedin_url || '').trim() || null,
