@@ -459,7 +459,7 @@ async function runCSVImport(tool,state) {
         if(photoStatus)photoStatus.textContent=`Falha na foto; perfil seguirá sem nova foto. ${message}`;
         report.photoWarnings.push(`${item.name}: ${message}`);
       }
-    }else if(item.photo && /^https:\/\//i.test(item.photo)) photoUrl=item.photo;
+    }
     else if(item.photo){ if(photoStatus)photoStatus.textContent='Link de foto inválido; perfil será salvo sem nova foto.'; report.photoWarnings.push(`${item.name}: link de foto não reconhecido.`); }
     const r=item.record;
     const row={
