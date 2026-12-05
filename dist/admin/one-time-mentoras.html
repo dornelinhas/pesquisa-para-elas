@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Ação única · Mentoras 2026</title>
+  <link rel="stylesheet" href="/admin/admin.css">
+  <style>
+    main{max-width:1100px;margin:2rem auto;padding:1.5rem}
+    textarea{width:100%;min-height:220px;font:12px/1.4 ui-monospace,monospace}
+    table{width:100%;border-collapse:collapse;margin:1rem 0;font-size:.88rem}
+    th,td{border-bottom:1px solid #ded6e5;padding:.6rem;text-align:left;vertical-align:top}
+    th{color:#3d176f;background:#f8f5fb}
+    .pending{color:#8a4b00}.ok{color:#176336}.bad{color:#9b1c1c}
+    #report{white-space:pre-wrap;padding:1rem;background:#f8f5fb;border-radius:12px}
+  </style>
+</head>
+<body>
+  <header><div class="topbar"><b>Pesquisa para Elas · Ação temporária</b></div></header>
+  <main>
+    <h1>Lote único — Mentoras 2026</h1>
+    <p>Prévia e gravação administrativa. Perfis novos serão rascunhos; a Pró Dai manterá autorização e visibilidade atuais. Esta página será removida ao concluir o lote.</p>
+    <label for="payload">Dados preparados da planilha</label>
+    <textarea id="payload" spellcheck="false" aria-label="Dados preparados da planilha"></textarea>
+    <div class="csv-import-actions">
+      <button class="forte" id="preview" type="button">Gerar prévia</button>
+      <button id="import" type="button" disabled>Gravar lote aprovado</button>
+    </div>
+    <div id="preview-table"></div>
+    <div id="report" role="status" aria-live="polite"></div>
+  </main>
+  <script src="/admin/one-time-mentoras.js" defer></script>
+</body>
+</html>
