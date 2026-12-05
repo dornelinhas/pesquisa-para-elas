@@ -192,10 +192,12 @@ function newProfile(audience) {
   const id = crypto.randomUUID();
   const host = document.querySelector(`[data-people-list="${audience}"]`);
   host.insertAdjacentHTML('afterbegin', profileCard({ id, audience, visible: false, public_authorized: false, sort_order: 0 }, true));
-  host.querySelector('input[name="name"]')?.focus();
+  const card = host.querySelector('[data-profile-card]');
+  bindProfileCards(card);
+  card?.querySelector('input[name="name"]')?.focus();
 }
-function bindProfileCards() {
-  document.querySelectorAll('[data-profile-card] form').forEach(form => {
+function bindProfileCards(root = document) {
+  root?.querySelectorAll('[data-profile-card] form').forEach(form => {
     form.onsubmit = event => {
       event.preventDefault();
       const field = name => form.querySelector(`[name="${name}"]`);
