@@ -141,11 +141,11 @@ function field(name, value) {
 }
 
 const CAMPOS = {
-  semanas: ['title', 'start', 'end', 'published', 'summary', 'concept', 'learn', 'steps', 'delivery', 'classroom_url', 'materials_url', 'publication_title', 'publication_activity', 'publication_support', 'publication_mentor', 'support', 'questions', 'action', 'welcome', 'exchange', 'note'],
+  semanas: ['title', 'start', 'end', 'published', 'summary', 'concept', 'learn', 'steps', 'materials', 'files_text', 'guide_refs_text', 'delivery', 'classroom_url', 'materials_url', 'publication_title', 'publication_activity', 'publication_support', 'publication_mentor', 'support', 'questions', 'action', 'welcome', 'exchange', 'note'],
   agenda: ['title', 'kind', 'date', 'time', 'speaker', 'speaker_status', 'theme', 'description', 'audience', 'visible', 'card_color', 'meeting_url', 'accept_interest'],
   formularios: ['number', 'audience', 'release_date', 'close_date', 'url', 'published']
 };
-const ROTULOS = Object.assign({}, NAMES, { kind: 'Tipo de encontro', description: 'Descrição', accept_interest: 'Aceitar propostas de mentoras neste encontro', speaker_status: 'Status da convidada', audience: 'Onde o evento aparece', visible: 'Publicado nos painéis', card_color: 'Cor do card público', theme: 'Tema', time: 'Horário (ex.: 19h (Brasília))', date: 'Data', meeting_url: 'Link do encontro', classroom_url: 'Link do Classroom desta semana', materials_url: 'Link dos materiais desta semana', summary: 'Resumo', concept: 'Conceito', steps: 'Passos (um por linha)', delivery: 'Entrega', support: 'Como a mentora apoia', learn: 'O que a participante deve compreender', publication_title: 'Título da atividade do Classroom', publication_activity: 'Texto da atividade para publicar', publication_support: 'Material de apoio da atividade', publication_mentor: 'Orientação exclusiva da mentora', published: 'Ativar publicação programada', close_date: 'Data de encerramento', start: 'Início (AAAA-MM-DD)', end: 'Fim (AAAA-MM-DD)', release_date: 'Data de liberação', url: 'Link oficial do formulário (forms.gle)' });
+const ROTULOS = Object.assign({}, NAMES, { files_text: 'Anexos desta semana (Nome | link https, um por linha)', guide_refs_text: 'Guias da biblioteca (números separados por vírgula, ex.: 3, 7)', materials: 'Materiais de apoio (um por linha)', questions: 'Perguntas para conduzir a reunião (uma por linha)', action: 'O que fazer nesta semana', welcome: 'Acolhimento', exchange: 'Momento de troca', note: 'Lembrete sobre a atividade',  kind: 'Tipo de encontro', description: 'Descrição', accept_interest: 'Aceitar propostas de mentoras neste encontro', speaker_status: 'Status da convidada', audience: 'Onde o evento aparece', visible: 'Publicado nos painéis', card_color: 'Cor do card público', theme: 'Tema', time: 'Horário (ex.: 19h (Brasília))', date: 'Data', meeting_url: 'Link do encontro', classroom_url: 'Link do Classroom desta semana', materials_url: 'Link dos materiais desta semana', summary: 'Resumo', concept: 'Conceito', steps: 'Passos (um por linha)', delivery: 'Entrega', support: 'Como a mentora apoia', learn: 'O que a participante deve compreender', publication_title: 'Título da atividade do Classroom', publication_activity: 'Texto da atividade para publicar', publication_support: 'Material de apoio da atividade', publication_mentor: 'Orientação exclusiva da mentora', published: 'Ativar publicação programada', close_date: 'Data de encerramento', start: 'Início (AAAA-MM-DD)', end: 'Fim (AAAA-MM-DD)', release_date: 'Data de liberação', url: 'Link oficial do formulário (forms.gle)' });
 function nice(name, value) {
   const label = esc(ROTULOS[name] || name);
   const tipo = name === 'audience' ? 'audience' : name === 'card_color' ? 'color' : typeof value === 'boolean' ? 'bool' : Array.isArray(value) && value.every(x => typeof x === 'string') ? 'list' : value && typeof value === 'object' ? 'json' : typeof value === 'number' ? 'num' : /(^start$|^end$|release_date|close_date|^date$)/.test(name) ? 'date' : /url$/.test(name) ? 'url' : 'text';
@@ -158,7 +158,7 @@ function nice(name, value) {
   if (tipo === 'date') return `<label>${label}<input type="date" ${attr} value="${esc(text)}"></label>`;
   if (tipo === 'url') return `<label>${label}<input type="url" ${attr} value="${esc(text)}"></label>`;
   if (tipo === 'num') return `<label>${label}<input type="number" ${attr} value="${esc(text)}"></label>`;
-  if (tipo === 'list' || String(text).length > 90 || name === 'description' || name === 'summary' || name === 'concept') return `<label class="largo">${label}<textarea ${attr} rows="${tipo === 'list' ? 5 : 4}">${esc(text)}</textarea></label>`;
+  if (tipo === 'list' || String(text).length > 90 || ['description', 'summary', 'concept', 'files_text', 'questions', 'action', 'welcome', 'exchange', 'note', 'support', 'publication_activity', 'publication_support', 'publication_mentor'].includes(name)) return `<label class="largo">${label}<textarea ${attr} rows="${tipo === 'list' ? 5 : 4}">${esc(text)}</textarea></label>`;
   return `<label>${label}<input type="text" ${attr} value="${esc(text)}"></label>`;
 }
 const read = el => { const t = el.dataset.tipo, v = el.value; if (t === 'bool') return el.type === 'checkbox' ? el.checked : v === 'true'; if (t === 'list') return v.split('\n').map(x => x.trim()).filter(Boolean); if (t === 'json') return JSON.parse(v); if (t === 'num') return Number(v); return v === '' ? null : v; };
@@ -371,6 +371,18 @@ async function showFormsAdmin(rows) {
     };
   });
 }
+// Anexos: uma linha por item, no formato "Nome | https://endereço".
+function parseFiles(text) {
+  return String(text ?? '').split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    const [label, ...rest] = l.split('|'); const url = rest.join('|').trim();
+    if (!url) throw new Error(`Anexo sem link: “${label.trim()}”. Use o formato Nome | https://…`);
+    if (!/^https:\/\//.test(url)) throw new Error(`O link de “${label.trim()}” precisa começar com https://`);
+    return { label: label.trim() || 'Material', url };
+  });
+}
+function parseNums(text) {
+  return String(text ?? '').split(/[,\s]+/).filter(Boolean).map(Number).filter(n => Number.isInteger(n) && n > 0);
+}
 // Cria uma semana nova em rascunho. Não substitui uma semana que já exista.
 function novaSemana(rows) {
   const d = document.createElement('details');
@@ -402,7 +414,7 @@ async function showData(tab) {
   if (tab === 'semanas') box.appendChild(novaSemana(rows));
   rows.forEach(row => {
     const flat = tab === 'formularios';
-    const data = flat ? Object.fromEntries(Object.entries(row).filter(([k]) => k !== '_novo')) : { ...row.content, ...(tab === 'semanas' ? { publication_title: row.content?.publication?.title || '', publication_activity: row.content?.publication?.activity || '', publication_support: row.content?.publication?.support || '', publication_mentor: row.content?.publication?.mentor || '' } : {}), ...(tab === 'agenda' ? { id: row.content?.id || row.id, date: row.content?.date || row.event_date || '', visible: row.visible !== false } : {}) };
+    const data = flat ? Object.fromEntries(Object.entries(row).filter(([k]) => k !== '_novo')) : { ...row.content, ...(tab === 'semanas' ? { files_text: (row.content?.files || []).map(x => `${x.label} | ${x.url}`).join('\n'), guide_refs_text: (row.content?.guide_refs || []).join(', '), publication_title: row.content?.publication?.title || '', publication_activity: row.content?.publication?.activity || '', publication_support: row.content?.publication?.support || '', publication_mentor: row.content?.publication?.mentor || '' } : {}), ...(tab === 'agenda' ? { id: row.content?.id || row.id, date: row.content?.date || row.event_date || '', visible: row.visible !== false } : {}) };
     const title = row._novo ? '+ Adicionar novo' : tab === 'semanas' ? `Semana ${data.number}: ${data.title}` : tab === 'agenda' ? `${data.title || 'Encontro sem título'}` : flat ? `Formulário ${data.number} · ${data.audience}` : `Configurações: ${row.id}`;
     const d = document.createElement('details');
     const keys = CAMPOS[tab] ? CAMPOS[tab].filter(k => k in data || row._novo || (tab === 'semanas' && k.startsWith('publication_') || tab === 'agenda' && ['audience', 'card_color'].includes(k))) : Object.keys(data).filter(k => !FIXED.includes(k));
@@ -412,7 +424,7 @@ async function showData(tab) {
       const next = { ...data };
       d.querySelectorAll('[name]').forEach(el => { next[el.name] = read(el); });
       if (flat) { next.number = Number(next.number); next.release_date = next.release_date || null; next.close_date = next.close_date || null; next.url = next.url || null; return next; }
-      if (tab === 'semanas') { const content = { ...next }; const publication = { ...(row.content?.publication || {}) }; for (const [field, key] of [['publication_title','title'],['publication_activity','activity'],['publication_support','support'],['publication_mentor','mentor']]) { const value = String(content[field] || '').trim(); delete content[field]; if (value) publication[key] = value; else delete publication[key]; } if (Object.keys(publication).length) content.publication = publication; else delete content.publication; return { number: row.number, content, visible: row.visible ?? true }; }
+      if (tab === 'semanas') { const content = { ...next }; content.files = parseFiles(content.files_text); delete content.files_text; content.guide_refs = parseNums(content.guide_refs_text); delete content.guide_refs_text; const publication = { ...(row.content?.publication || {}) }; for (const [field, key] of [['publication_title','title'],['publication_activity','activity'],['publication_support','support'],['publication_mentor','mentor']]) { const value = String(content[field] || '').trim(); delete content[field]; if (value) publication[key] = value; else delete publication[key]; } if (Object.keys(publication).length) content.publication = publication; else delete content.publication; return { number: row.number, content, visible: row.visible ?? true }; }
       if (tab === 'agenda') { const { visible, ...content } = next; return { id: next.id, event_date: next.date, content, visible: visible !== false }; }
       return { id: row.id, content: next };
     };
