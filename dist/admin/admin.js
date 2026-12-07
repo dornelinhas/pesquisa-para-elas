@@ -141,7 +141,7 @@ function field(name, value) {
 }
 
 const CAMPOS = {
-  semanas: ['title', 'summary', 'concept', 'learn', 'steps', 'delivery', 'support', 'start', 'end', 'published', 'classroom_url', 'materials_url', 'publication_title', 'publication_activity', 'publication_support', 'publication_mentor'],
+  semanas: ['title', 'start', 'end', 'published', 'summary', 'concept', 'learn', 'steps', 'delivery', 'classroom_url', 'materials_url', 'publication_title', 'publication_activity', 'publication_support', 'publication_mentor', 'support', 'questions', 'action', 'welcome', 'exchange', 'note'],
   agenda: ['title', 'kind', 'date', 'time', 'speaker', 'speaker_status', 'theme', 'description', 'audience', 'visible', 'card_color', 'meeting_url', 'accept_interest'],
   formularios: ['number', 'audience', 'release_date', 'close_date', 'url', 'published']
 };
@@ -371,6 +371,23 @@ async function showFormsAdmin(rows) {
     };
   });
 }
+// Cria uma semana nova em rascunho. Não substitui uma semana que já exista.
+function novaSemana(rows) {
+  const d = document.createElement('details');
+  d.innerHTML = `<summary><span>+ Criar nova semana (rascunho)</span></summary><form><div class="campos"><label>Número da semana (1 a 15)<input type="number" name="numero" min="1" max="15" required></label><label>Título<input type="text" name="titulo" required></label><label>Início<input type="date" name="start" required></label><label>Fim<input type="date" name="end" required></label></div><p class="people-note">A semana começa como rascunho (não liberada). Depois de criar, abra-a na lista, preencha as abas e marque “Publicada”.</p><div class="acoes"><button class="forte">Criar rascunho</button><span class="status" aria-live="polite"></span></div></form>`;
+  d.querySelector('form').onsubmit = e => {
+    e.preventDefault();
+    const f = e.target, numero = Number(f.numero.value);
+    if (!Number.isInteger(numero) || numero < 1 || numero > 15) return say('Use um número de 1 a 15.');
+    if (rows.some(r => Number(r.number) === numero)) return say(`A Semana ${numero} já existe. Edite-a na lista abaixo.`);
+    run(async () => {
+      const content = { number: numero, title: f.titulo.value.trim(), start: f.start.value, end: f.end.value, published: false, summary: '', concept: '', learn: '', steps: [], delivery: '', materials: [], files: [], guide_refs: [], posted: [], publication: { title: '', activity: '', support: '' } };
+      await api('/api/admin?tabela=semanas', 'PUT', { row: { number: numero, content, visible: true } });
+      await showData('semanas');
+    }, `Semana ${numero} criada como rascunho.`);
+  };
+  return d;
+}
 async function showData(tab) {
   const box = $('#dados'); box.innerHTML = '';
   const rows = await api(`/api/admin?tabela=${tab}`);
@@ -382,6 +399,7 @@ async function showData(tab) {
   if (tab === 'propostas') { box.innerHTML = rows.map(r => `<details><summary>${esc(r.name)} · ${esc(r.kind)} · ${esc(r.created_at?.slice(0, 10))}</summary><p>${esc(r.email)}</p><p>${esc(r.message)}</p></details>`).join('') || '<p>Nenhuma proposta.</p>'; return; }
   if (tab === 'agenda') rows.push({ _novo: true, content: { id: 'evento-' + Date.now(), date: '', title: '', kind: 'Encontro', week: null, description: '', time: null, speaker: null, speaker_status: 'nao_se_aplica', theme: null, suggested_theme: null, audience: 'todas', card_color: '', meeting_url: null, recording_url: null, accept_interest: false } });
 
+  if (tab === 'semanas') box.appendChild(novaSemana(rows));
   rows.forEach(row => {
     const flat = tab === 'formularios';
     const data = flat ? Object.fromEntries(Object.entries(row).filter(([k]) => k !== '_novo')) : { ...row.content, ...(tab === 'semanas' ? { publication_title: row.content?.publication?.title || '', publication_activity: row.content?.publication?.activity || '', publication_support: row.content?.publication?.support || '', publication_mentor: row.content?.publication?.mentor || '' } : {}), ...(tab === 'agenda' ? { id: row.content?.id || row.id, date: row.content?.date || row.event_date || '', visible: row.visible !== false } : {}) };
@@ -398,7 +416,7 @@ async function showData(tab) {
       if (tab === 'agenda') { const { visible, ...content } = next; return { id: next.id, event_date: next.date, content, visible: visible !== false }; }
       return { id: row.id, content: next };
     };
-    d.querySelector('form').onsubmit = e => { e.preventDefault(); run(async () => { await api(`/api/admin?tabela=${tab}`, 'PUT', { row: build() }); }, 'Salvo. O painel atualiza em instantes.'); };
+    d.querySelector('form').onsubmit = e => { e.preventDefault(); run(async () => { await api(`/api/admin?tabela=${tab}`, 'PUT', { row: build() }); await showData(tab); }, 'Salvo no banco. Os painéis mostram a alteração ao recarregar.'); };
     d.querySelector('.apagar')?.addEventListener('click', () => { if (confirm('Excluir este item?')) run(async () => { await api(`/api/admin?tabela=${tab}`, 'DELETE', { row }); d.remove(); }, 'Excluído.'); });
     box.appendChild(d);
   });

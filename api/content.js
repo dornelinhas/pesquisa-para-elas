@@ -27,17 +27,28 @@ export function forMentees(d) {
   };
 }
 
+// Cada semana vem do banco quando existe. Semana ocultada no admin (visible = false) some dos painéis.
+// Semana que ainda não existe no banco usa a versão do arquivo, para nada desaparecer.
+export function mergeWeeks(fileWeeks = [], dbRows = []) {
+  const byNumber = new Map(fileWeeks.map(w => [Number(w.number), w]));
+  for (const row of dbRows) {
+    const n = Number(row.number);
+    if (row.visible === false) byNumber.delete(n);
+    else if (row.content) byNumber.set(n, { ...row.content, number: n });
+  }
+  return [...byNumber.values()].sort((a, b) => Number(a.number) - Number(b.number));
+}
+
 async function live() {
   const { url, key } = env();
   if (!url || !key) return null;
   const headers = { apikey: key };
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date());
-  const paths = ['ppe_weeks?select=content&visible=eq.true&order=number', 'ppe_events?select=content&visible=eq.true&order=event_date', 'ppe_settings?select=content&id=eq.program', `ppe_form_links?select=number,audience,release_date,close_date,url,published&published=eq.true&order=number`, 'ppe_profiles?select=id,audience,name,role,area,areas,bio,photo_url,photo_alt,sort_order,public_authorized,visible&public_authorized=eq.true&visible=eq.true&order=sort_order.asc,name.asc'];
+  const paths = ['ppe_weeks?select=number,content,visible&order=number', 'ppe_events?select=content&visible=eq.true&order=event_date', 'ppe_settings?select=content&id=eq.program', `ppe_form_links?select=number,audience,release_date,close_date,url,published&published=eq.true&order=number`, 'ppe_profiles?select=id,audience,name,role,area,areas,bio,photo_url,photo_alt,sort_order,public_authorized,visible&public_authorized=eq.true&visible=eq.true&order=sort_order.asc,name.asc'];
   const replies = await Promise.all(paths.map(p => fetch(`${url}/rest/v1/${p}`, { headers, signal: AbortSignal.timeout(7000) })));
   if (replies.some(r => !r.ok)) throw Error('read failed');
   const [weeks, events, settings, form_links, profiles] = await Promise.all(replies.map(r => r.json()));
-  if (weeks.length !== 15) throw Error('incomplete curriculum');
-  return { ...settings[0]?.content, weeks: weeks.map(x => x.content), events: events.map(x => x.content), form_links, mentors: visibleProfiles(profiles.filter(p => p.audience === 'mentora')), mentees: visibleProfiles(profiles.filter(p => p.audience === 'mentorada')), accepts_interests: true };
+  return { ...settings[0]?.content, weeks, events: events.map(x => x.content), form_links, mentors: visibleProfiles(profiles.filter(p => p.audience === 'mentora')), mentees: visibleProfiles(profiles.filter(p => p.audience === 'mentorada')), accepts_interests: true };
 }
 
 export default async function handler(req, res) {
@@ -45,7 +56,10 @@ export default async function handler(req, res) {
   if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return res.status(405).json({ error: 'Método não permitido.' }); }
   const area = req.query?.area === 'mentorada' ? 'mentorada' : 'mentora';
   let data = { ...readData(), mentors: [], mentees: [] };
-  try { const v = await live(); if (v) data = { ...data, ...v }; } catch { data = { ...data, mentors: [], mentees: [] }; }
+  try {
+    const v = await live();
+    if (v) data = { ...data, ...v, weeks: mergeWeeks(data.weeks, v.weeks) };
+  } catch { data = { ...data, mentors: [], mentees: [] }; }
   if (area === 'mentorada') return res.status(200).json(forMentees(data));
   data.form_links = (data.form_links || []).filter(f => f.audience === 'mentora' && f.published === true).map(f => pick(f, ['number', 'audience', 'release_date', 'close_date', 'url', 'published']));
   data.events = (data.events || []).filter(e => e.kind !== 'Formulário' && visibleTo(e, 'mentora'));
