@@ -434,6 +434,126 @@ async function showAvisos() {
   }, 'Avisos salvos no banco. Os painéis mostram ao recarregar.', form.querySelector('.status')); };
 }
 
+// Indicações e publicações: ficam em "Links e mentoras" no banco (campo indicacoes) e aparecem nos dois painéis.
+const TIPOS_INDICACAO = ['Livro', 'Artigo', 'Publicação', 'Podcast', 'Vídeo', 'Outro'];
+function indicacaoCard(a = {}, i = 0) {
+  const id = a.id || 'indicacao-' + Date.now() + '-' + i;
+  return `<fieldset class="aviso-card indicacao-card" data-id="${esc(id)}"><legend>${esc(a.titulo || 'Nova indicação')}${a.active === false ? ' · desligada' : ''}</legend>
+    <div class="dois"><label>Tipo<select name="tipo">${TIPOS_INDICACAO.map(t => `<option${(a.tipo || 'Livro') === t ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+    <label class="checkbox"><input type="checkbox" name="active"${a.active !== false ? ' checked' : ''}> Ativa (aparece nos painéis)</label></div>
+    <label>Título<input name="titulo" maxlength="160" value="${esc(a.titulo || '')}"></label>
+    <div class="dois"><label>Autoria<input name="autoria" maxlength="160" value="${esc(a.autoria || '')}"></label><label>Quem indicou (só no admin)<input name="indicado_por" maxlength="80" value="${esc(a.indicado_por || '')}"></label></div>
+    <label>Link (começa com https://, opcional)<input name="link" maxlength="400" value="${esc(a.link || '')}"></label>
+    <label>Comentário (opcional)<textarea name="comentario" rows="2" maxlength="400">${esc(a.comentario || '')}</textarea></label>
+    <button type="button" class="ghost apagar-aviso">Remover esta indicação</button></fieldset>`;
+}
+async function showIndicacoes() {
+  sujo = false;
+  const box = $('#dados');
+  const [{ content }] = await api('/api/admin?tabela=geral');
+  const lista = Array.isArray(content.indicacoes) ? content.indicacoes : [];
+  box.innerHTML = `<div class="people-intro"><h1>Indicações e publicações</h1><p>Livros, artigos, publicações, podcasts e vídeos indicados pelas mentoradas ou pela equipe. Os itens ativos aparecem nos dois painéis, na seção “Indicações e publicações”. O campo “Quem indicou” fica só aqui no admin e não aparece nos painéis.</p></div>
+    <form id="indicacoes-form">${lista.map(indicacaoCard).join('') || '<p class="ajuda">Nenhuma indicação cadastrada.</p>'}<div class="acoes"><button type="button" id="nova-indicacao" class="ghost">+ Nova indicação</button> <button class="forte">Salvar indicações</button><span class="status" aria-live="polite"></span></div></form>`;
+  const form = box.querySelector('#indicacoes-form');
+  form.addEventListener('click', e => {
+    if (e.target.closest('.apagar-aviso')) { e.target.closest('.indicacao-card').remove(); sujo = true; }
+    if (e.target.closest('#nova-indicacao')) { form.querySelector('.acoes').insertAdjacentHTML('beforebegin', indicacaoCard({}, form.querySelectorAll('.indicacao-card').length)); sujo = true; }
+  });
+  form.addEventListener('input', () => { sujo = true; });
+  form.onsubmit = e => { e.preventDefault(); run(async () => {
+    const [{ content: atual }] = await api('/api/admin?tabela=geral'); // relê para não sobrescrever outros campos
+    const indicacoes = [...form.querySelectorAll('.indicacao-card')].map((c, i) => {
+      const v = n => c.querySelector(`[name=${n}]`);
+      const titulo = v('titulo').value.trim();
+      if (!titulo) throw new Error(`A indicação ${i + 1} precisa de título.`);
+      const link = v('link').value.trim();
+      if (link && !/^https:\/\/\S+$/.test(link)) throw new Error(`O link de “${titulo}” precisa começar com https://`);
+      return { id: c.dataset.id, tipo: v('tipo').value, titulo, autoria: v('autoria').value.trim(), indicado_por: v('indicado_por').value.trim(), link: link || null, comentario: v('comentario').value.trim(), active: v('active').checked };
+    });
+    await api('/api/admin?tabela=geral', 'PUT', { row: { id: 'program', content: { ...atual, indicacoes } } });
+    await showIndicacoes();
+  }, 'Indicações salvas no banco. Os painéis mostram ao recarregar.', form.querySelector('.status')); };
+}
+
+// Caixa de dúvidas, acompanhamento das duplas e combinados. Dúvidas e acompanhamento ficam em tabelas só do admin.
+function duvidaCard(r) {
+  return `<details class="duvida-card" data-id="${esc(r.id)}"><summary>${esc(r.status)} · ${esc(String(r.created_at || '').slice(0, 10))} · ${esc(r.nome || 'sem nome')}</summary>
+    <p style="white-space:pre-line">${esc(r.texto)}</p>
+    <form><label>Resposta (aparece para todas quando “respondida”)<textarea name="resposta" rows="3" maxlength="2000">${esc(r.resposta || '')}</textarea></label>
+    <label>Situação<select name="status">${['nova', 'respondida', 'arquivada'].map(s => `<option${s === r.status ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
+    <div class="acoes"><button class="forte">Salvar</button><span class="status" aria-live="polite"></span></div></form></details>`;
+}
+async function showDuvidas() {
+  sujo = false;
+  const box = $('#dados');
+  const rows = await api('/api/admin?tabela=duvidas');
+  const novas = rows.filter(r => r.status === 'nova').length;
+  box.innerHTML = `<div class="people-intro"><h1>Caixa de dúvidas</h1><p>Dúvidas enviadas pelas mentoradas pelo painel. ${novas} nova(s) para responder.</p><p class="people-note">Ao marcar como “respondida”, a pergunta e a resposta aparecem para todas nos painéis, sem nome. Use “arquivada” para não publicar. Só você vê os nomes.</p></div><div id="duvidas"></div>`;
+  const lista = box.querySelector('#duvidas');
+  lista.innerHTML = rows.map(duvidaCard).join('') || '<p class="ajuda">Nenhuma dúvida recebida.</p>';
+  lista.querySelectorAll('.duvida-card').forEach(d => {
+    const r = rows.find(x => String(x.id) === d.dataset.id);
+    d.querySelector('form').onsubmit = e => { e.preventDefault(); const f = e.target; run(async () => {
+      const resposta = f.resposta.value.trim(), status = f.status.value;
+      if (status === 'respondida' && !resposta) throw new Error('Escreva a resposta antes de marcar como respondida.');
+      await api('/api/admin?tabela=duvidas', 'PUT', { row: { ...r, resposta: resposta || null, status, respondida_em: status === 'respondida' ? (r.respondida_em || new Date().toISOString()) : null } });
+      await showDuvidas();
+    }, 'Resposta salva.', f.querySelector('.status')); };
+  });
+}
+function duplaCard(a = {}) {
+  const id = a.id || 'dupla-' + Date.now();
+  return `<details class="dupla-card" data-id="${esc(id)}"${a.id ? '' : ' open'}><summary>${esc(a.dupla || 'Nova dupla')}${a.ultimo_contato ? ' · último contato ' + esc(a.ultimo_contato) : ' · sem contato registrado'}</summary>
+    <form><div class="dois"><label>Dupla (identificação)<input name="dupla" maxlength="120" value="${esc(a.dupla || '')}"></label><label>Mentora<input name="mentora" maxlength="120" value="${esc(a.mentora || '')}"></label></div>
+    <div class="dois"><label>Mentorada<input name="mentorada" maxlength="120" value="${esc(a.mentorada || '')}"></label><label>Observação curta (só admin)<input name="observacao" maxlength="1000" value="${esc(a.observacao || '')}"></label></div>
+    <div class="dois"><label>Último contato<input type="date" name="ultimo_contato" value="${esc(a.ultimo_contato || '')}"></label><label>Próximo encontro<input type="date" name="proximo_encontro" value="${esc(a.proximo_encontro || '')}"></label></div>
+    <div class="acoes"><button class="forte">Salvar</button><button type="button" class="ghost apagar-dupla">Excluir</button><span class="status" aria-live="polite"></span></div></form></details>`;
+}
+function ligarDupla(d) {
+  d.querySelector('form').onsubmit = e => { e.preventDefault(); const f = e.target; run(async () => {
+    const dupla = f.dupla.value.trim();
+    if (dupla.length < 2) throw new Error('Informe a identificação da dupla.');
+    const row = { id: d.dataset.id, dupla, mentora: f.mentora.value.trim() || null, mentorada: f.mentorada.value.trim() || null, observacao: f.observacao.value.trim() || null, ultimo_contato: f.ultimo_contato.value || null, proximo_encontro: f.proximo_encontro.value || null };
+    await api('/api/admin?tabela=acompanhamento', 'PUT', { row });
+    await showAcompanhamento();
+  }, 'Dupla salva no banco.', f.querySelector('.status')); };
+  d.querySelector('.apagar-dupla').onclick = () => { if (confirm('Excluir o acompanhamento desta dupla?')) run(async () => { await api('/api/admin?tabela=acompanhamento', 'DELETE', { row: { id: d.dataset.id } }); d.remove(); }, 'Excluído.'); };
+}
+async function showAcompanhamento() {
+  sujo = false;
+  const box = $('#dados');
+  const rows = await api('/api/admin?tabela=acompanhamento');
+  box.innerHTML = `<div class="people-intro"><h1>Acompanhamento das duplas</h1><p>Registre o último contato e o próximo encontro de cada dupla. O Resumo avisa quando uma dupla passa de 14 dias sem contato. Guarde só datas e observações curtas, sem conteúdo das conversas. Esta aba não aparece para mentoras nem mentoradas.</p></div><div class="acoes"><button id="nova-dupla" class="ghost">+ Nova dupla</button></div><div id="duplas"></div>`;
+  const lista = box.querySelector('#duplas');
+  lista.innerHTML = rows.map(duplaCard).join('') || '<p class="ajuda">Nenhuma dupla cadastrada.</p>';
+  lista.querySelectorAll('.dupla-card').forEach(ligarDupla);
+  box.querySelector('#nova-dupla').onclick = () => { lista.insertAdjacentHTML('afterbegin', duplaCard({})); ligarDupla(lista.firstElementChild); };
+}
+async function showCombinados() {
+  sujo = false;
+  const box = $('#dados');
+  const [{ content }] = await api('/api/admin?tabela=geral');
+  box.innerHTML = `<div class="people-intro"><h1>Combinados da dupla</h1><p>Texto único que aparece nos dois painéis, na seção “Combinados da dupla”: como combinar a comunicação, os limites e o que não compartilhar. Escreva em parágrafos curtos e sem dados pessoais.</p></div>
+    <form id="combinados-form"><label>Texto dos combinados<textarea name="combinados" rows="12" maxlength="4000">${esc(content.combinados || '')}</textarea></label><div class="acoes"><button class="forte">Salvar combinados</button><span class="status" aria-live="polite"></span></div></form>`;
+  const form = box.querySelector('#combinados-form');
+  form.addEventListener('input', () => { sujo = true; });
+  form.onsubmit = e => { e.preventDefault(); run(async () => {
+    const [{ content: atual }] = await api('/api/admin?tabela=geral'); // relê para não sobrescrever outros campos
+    await api('/api/admin?tabela=geral', 'PUT', { row: { id: 'program', content: { ...atual, combinados: form.combinados.value.trim() } } });
+    await showCombinados();
+  }, 'Combinados salvos no banco. Os painéis mostram ao recarregar.', form.querySelector('.status')); };
+}
+
+// Semana: situação para a lista (cores) e busca
+function statusSemana(row) {
+  const c = row.content || {};
+  const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  if (row.visible === false) return { cls: 'oculta', txt: 'Oculta' };
+  if (c.hold === true) return { cls: 'segurada', txt: 'Segurada' };
+  if (c.published === true || (c.release_on && String(c.release_on) <= hoje)) return { cls: 'liberada', txt: 'Liberada' };
+  return { cls: 'rascunho', txt: 'Rascunho' };
+}
+
 // Resumo: visão geral do que está publicado e do que falta.
 async function showResumo() {
   const box = $('#dados');
@@ -525,6 +645,10 @@ async function showData(tab, salvou = false) {
   sujo = false;
   const box = $('#dados'); box.innerHTML = '';
   if (tab === 'avisos') return showAvisos();
+  if (tab === 'indicacoes') return showIndicacoes();
+  if (tab === 'duvidas') return showDuvidas();
+  if (tab === 'acompanhamento') return showAcompanhamento();
+  if (tab === 'combinados') return showCombinados();
   if (tab === 'resumo') return showResumo();
   const rows = await api(`/api/admin?tabela=${tab}`);
   if (tab === 'historico') return showHistorico(rows);
@@ -536,14 +660,16 @@ async function showData(tab, salvou = false) {
   if (tab === 'propostas') { box.innerHTML = rows.map(r => `<details><summary>${esc(r.name)} · ${esc(r.kind)} · ${esc(r.created_at?.slice(0, 10))}</summary><p>${esc(r.email)}</p><p>${esc(r.message)}</p></details>`).join('') || '<p>Nenhuma proposta.</p>'; return; }
   if (tab === 'agenda') rows.push({ _novo: true, content: { id: 'evento-' + Date.now(), date: '', title: '', kind: 'Encontro', week: null, description: '', time: null, speaker: null, speaker_status: 'nao_se_aplica', theme: null, suggested_theme: null, audience: 'todas', card_color: '', meeting_url: null, recording_url: null, accept_interest: false } });
 
-  if (tab === 'semanas') box.appendChild(novaSemana(rows));
+  if (tab === 'semanas') { box.appendChild(novaSemana(rows)); box.insertAdjacentHTML('afterbegin', '<input type="search" id="busca-semanas" class="busca" placeholder="Buscar semana pelo número ou título" aria-label="Buscar semana">'); }
   rows.forEach(row => {
     const flat = tab === 'formularios';
     const data = flat ? Object.fromEntries(Object.entries(row).filter(([k]) => k !== '_novo')) : { ...row.content, ...(tab === 'semanas' ? { files_text: (row.content?.files || []).map(x => `${x.label} | ${x.url}${x.type ? ' | ' + x.type : ''}`).join('\n'), guide_refs_text: (row.content?.guide_refs || []).join(', '), publication_title: row.content?.publication?.title || '', publication_activity: row.content?.publication?.activity || '', publication_support: row.content?.publication?.support || '', publication_mentor: row.content?.publication?.mentor || '' } : {}), ...(tab === 'agenda' ? { id: row.content?.id || row.id, date: row.content?.date || row.event_date || '', visible: row.visible !== false } : {}) };
     const title = row._novo ? '+ Adicionar novo' : tab === 'semanas' ? `Semana ${data.number}: ${data.title}` : tab === 'agenda' ? `${data.title || 'Encontro sem título'}` : flat ? `Formulário ${data.number} · ${data.audience}` : `Configurações: ${row.id}`;
     const d = document.createElement('details');
+    if (tab === 'semanas') d.dataset.semana = `${data.number} ${data.title || ''}`.toLowerCase();
     const keys = CAMPOS[tab] ? CAMPOS[tab].filter(k => k in data || row._novo || (tab === 'semanas' && k.startsWith('publication_') || tab === 'agenda' && ['audience', 'card_color'].includes(k))) : Object.keys(data).filter(k => !FIXED.includes(k));
-    const resumo = tab === 'agenda' && !row._novo ? `<span class="resumo-data">${esc(data.date || 'sem data')}</span>` : '';
+    const st = tab === 'semanas' && !row._novo ? statusSemana(row) : null;
+    const resumo = tab === 'agenda' && !row._novo ? `<span class="resumo-data">${esc(data.date || 'sem data')}</span>` : st ? `<span class="badge ${st.cls}">${st.txt}</span>` : '';
     d.innerHTML = `<summary><span>${resumo}${esc(title)}</span></summary><form><div class="campos">${keys.map(k => nice(k, data[k] ?? (k === 'audience' ? 'todas' : k === 'published' || k === 'accept_interest' ? false : k === 'visible' ? true : ''))).join('')}</div><div class="acoes"><button class="forte">Salvar</button>${['agenda', 'formularios'].includes(tab) && !row._novo ? '<button type="button" class="apagar">Excluir</button>' : ''}<span class="status" aria-live="polite"></span></div></form>`;
     const build = () => {
       const next = { ...data };
@@ -568,6 +694,7 @@ async function showData(tab, salvou = false) {
     d.querySelector('.apagar')?.addEventListener('click', () => { if (confirm('Excluir este item?')) run(async () => { await api(`/api/admin?tabela=${tab}`, 'DELETE', { row }); d.remove(); }, 'Excluído.'); });
     box.appendChild(d);
   });
+  if (tab === 'semanas') $('#busca-semanas').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(); box.querySelectorAll('details[data-semana]').forEach(x => { x.hidden = !!q && !x.dataset.semana.includes(q); }); });
 }
 document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => {
   const tab = b.dataset.aba;
@@ -755,6 +882,12 @@ async function resumoExtras(box) {
         <span class="status" id="status-backup" aria-live="polite"></span>
       </article>
     </div>`;
+  Promise.all([api('/api/admin?tabela=duvidas').catch(() => []), api('/api/admin?tabela=acompanhamento').catch(() => [])]).then(([duvidas, duplas]) => {
+    const novas = duvidas.filter(d => d.status === 'nova').length;
+    const limite14 = new Date(Date.now() - 14 * 86400e3).toISOString().slice(0, 10);
+    const paradas = duplas.filter(a => !a.ultimo_contato || a.ultimo_contato < limite14);
+    extra.querySelector('.dois')?.insertAdjacentHTML('beforeend', `<article class="caixa"><h3>Caixa e acompanhamento</h3><p>${novas} dúvida(s) nova(s) para responder.</p>${paradas.length ? `<p>Duplas sem contato há mais de 14 dias:</p><ul>${paradas.map(a => `<li>${esc(a.dupla)}${a.ultimo_contato ? ' · último contato ' + esc(a.ultimo_contato) : ' · sem contato registrado'}</li>`).join('')}</ul>` : '<p>Todas as duplas com contato recente.</p>'}</article>`);
+  });
   extra.querySelector('#enviar-avisos')?.addEventListener('click', () => run(async () => {
     const r = await api('/api/avisos', 'POST', {});
     if (r.enviados === 0) throw new Error('Nada novo para enviar.');

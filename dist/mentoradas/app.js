@@ -212,4 +212,36 @@ function renderAvisos(){
   const lista = (D.avisos || []).filter(a => a && a.active !== false && (!a.from || a.from <= hoje) && (!a.to || a.to >= hoje) && (!a.audience || a.audience === 'todas' || a.audience === 'mentorada'));
   slot.innerHTML = lista.map(a => `<div class="notice aviso-item" role="note"><strong>${esc(a.title || 'Aviso')}</strong>${a.text ? `<p style="white-space:pre-line;margin:6px 0 0">${esc(a.text)}</p>` : ''}</div>`).join('');
 }
-function render(){ renderMain(); renderAvisos(); }
+function renderExtras(){
+  const main = document.getElementById('main'); if (!main || !D) return;
+  let slot = document.getElementById('extras-slot');
+  if (!slot) {
+    slot = document.createElement('section'); slot.id = 'extras-slot'; slot.style.cssText = 'max-width:900px;margin:24px auto;padding:0 16px';
+    slot.innerHTML = '<div id="extras-content"></div>';
+    main.parentNode.insertBefore(slot, main.nextSibling);
+  }
+  if (!document.getElementById('duvida-form')) {
+    const box = document.createElement('div');
+    box.innerHTML = `<h2 style="font-size:1.4rem;margin:32px 0 6px">Caixa de dúvidas</h2><p style="margin:0 0 12px">Escreva sua dúvida. A equipe responde por aqui; depois de respondida, ela aparece em “Perguntas respondidas” para todas. Seu nome é opcional.</p><form id="duvida-form" style="display:grid;gap:10px;background:#fff;border:1px solid #e3d6f5;border-radius:12px;padding:14px"><label>Nome (opcional)<input name="nome" maxlength="80" style="width:100%"></label><label>Sua dúvida<textarea name="texto" rows="4" minlength="5" maxlength="1000" required style="width:100%"></textarea></label><input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px"><div><button type="submit" style="background:#4b1e8a;color:#fff;border:0;border-radius:8px;padding:10px 16px;cursor:pointer">Enviar dúvida</button></div><p class="status" aria-live="polite" style="margin:0"></p></form>`;
+    slot.appendChild(box);
+    box.querySelector('#duvida-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = e.target, st = f.querySelector('.status');
+      st.textContent = 'Enviando…';
+      try {
+        const r = await fetch('/api/duvidas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome: f.nome.value.trim(), texto: f.texto.value.trim(), website: f.website.value }) });
+        const j = await r.json().catch(() => ({}));
+        if (r.status === 201) { f.reset(); st.textContent = 'Dúvida enviada. Obrigada! Quando a equipe responder, ela aparece em “Perguntas respondidas”.'; }
+        else st.textContent = j.error || 'Não foi possível enviar. Tente novamente.';
+      } catch { st.textContent = 'Sem conexão. Tente novamente.'; }
+    });
+  }
+
+  const card = 'background:#fff;border:1px solid #e3d6f5;border-radius:12px;padding:12px 14px';
+  const combinados = D.combinados ? `<div style="${card};margin-bottom:24px"><h2 style="font-size:1.4rem;margin:0 0 8px">Combinados da dupla</h2><div style="white-space:pre-line">${esc(D.combinados)}</div></div>` : '';
+  const faq = (D.faq || []).length ? `<h2 style="font-size:1.4rem;margin:0 0 12px">Perguntas respondidas</h2><div style="display:grid;gap:10px;margin-bottom:24px">${D.faq.map(f => `<details style="${card}"><summary><strong>${esc(f.texto)}</strong></summary><p style="white-space:pre-line;margin:8px 0 0">${esc(f.resposta || '')}</p></details>`).join('')}</div>` : '';
+  const lista = (D.indicacoes || []).filter(i => i && i.titulo);
+  const indicacoes = lista.length ? `<h2 style="font-size:1.4rem;margin:0 0 12px">Indicações e publicações</h2><ul style="list-style:none;padding:0;margin:0 0 24px;display:grid;gap:12px">${lista.map(i => `<li style="${card}"><span style="display:inline-block;font-size:.8rem;background:#f1eaff;color:#4b1e8a;border-radius:999px;padding:2px 10px;margin-bottom:6px">${esc(i.tipo || 'Indicação')}</span><div>${i.link ? `<a href="${esc(i.link)}" target="_blank" rel="noopener"><strong>${esc(i.titulo)}</strong></a>` : `<strong>${esc(i.titulo)}</strong>`}${i.autoria ? ` · ${esc(i.autoria)}` : ''}</div>${i.comentario ? `<p style="margin:6px 0 0">${esc(i.comentario)}</p>` : ''}</li>`).join('')}</ul>` : '';
+  document.getElementById('extras-content').innerHTML = combinados + faq + indicacoes;
+}
+function render(){ renderMain(); renderAvisos(); renderExtras(); }

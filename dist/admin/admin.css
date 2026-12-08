@@ -190,3 +190,11 @@ dialog#previa::backdrop{background:#20112c77}
 .resumo-extra{margin-top:18px}
 .resumo-extra .caixa ul{margin:6px 0 10px;padding-left:18px}
 .check{display:flex;gap:8px;align-items:center;margin:10px 0}
+
+.badge { display: inline-block; font-size: .75rem; border-radius: 999px; padding: 2px 8px; margin-right: 8px; color: #fff; vertical-align: middle; }
+.badge.liberada { background: #2e7d32; }
+.badge.segurada { background: #b26a00; }
+.badge.rascunho { background: #6b6b6b; }
+.badge.oculta { background: #8a1c1c; }
+.busca { width: 100%; max-width: 420px; margin: 0 0 12px; padding: 10px; border: 1px solid #bbb; border-radius: 8px; font: inherit; }
+[hidden] { display: none !important; }

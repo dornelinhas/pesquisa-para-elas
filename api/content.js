@@ -21,11 +21,27 @@ export function avisosFor(list, audience) {
     .map(a => pick(a, ['id', 'title', 'text', 'audience', 'from', 'to']));
 }
 
+// Indicações e publicações: ativas, sem o nome de quem indicou (nome só aparece no admin) e só com link https.
+export function indicacoesAtivas(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter(i => i && i.active !== false && String(i.titulo || '').trim())
+    .map(i => ({
+      id: String(i.id || ''),
+      tipo: String(i.tipo || 'Indicação'),
+      titulo: String(i.titulo),
+      autoria: String(i.autoria || ''),
+      comentario: String(i.comentario || ''),
+      link: /^https:\/\/\S+$/.test(String(i.link || '')) ? String(i.link) : null
+    }));
+}
+
 // Mentoradas recebem somente os campos abaixo (nada das orientações das mentoras).
 export function forMentees(d) {
   return {
-    ...pick(d, ['updated', 'program', 'classroom_url', 'calendar_url', 'guide_catalog', 'mentee_links', 'panel_copy']),
+    ...pick(d, ['updated', 'program', 'classroom_url', 'calendar_url', 'guide_catalog', 'mentee_links', 'panel_copy', 'combinados']),
+    faq: Array.isArray(d.faq) ? d.faq.map(f => pick(f, ['texto', 'resposta', 'respondida_em'])) : [],
     avisos: avisosFor(d.avisos, 'mentorada'),
+    indicacoes: indicacoesAtivas(d.indicacoes),
     mentees: visibleProfiles(d.mentees),
     weeks: d.weeks.map(w => ({
       ...pick(w, ['number', 'sort_order', 'title', 'start', 'end', 'published', 'release_on', 'hold', 'summary', 'concept', 'learn', 'steps', 'delivery', 'files', 'guide_refs', 'classroom_url', 'materials_url']),
@@ -66,7 +82,8 @@ async function live() {
   const replies = await Promise.all(paths.map(p => fetch(`${url}/rest/v1/${p}`, { headers, signal: AbortSignal.timeout(7000) })));
   if (replies.some(r => !r.ok)) throw Error('read failed');
   const [weeks, events, settings, form_links, profiles] = await Promise.all(replies.map(r => r.json()));
-  return { ...settings[0]?.content, weeks, events: events.map(x => x.content), form_links, mentors: visibleProfiles(profiles.filter(p => p.audience === 'mentora')), mentees: visibleProfiles(profiles.filter(p => p.audience === 'mentorada')), accepts_interests: true };
+  const faq = await fetch(`${url}/rest/v1/ppe_duvidas?select=texto,resposta,respondida_em&status=eq.respondida&order=respondida_em.desc&limit=50`, { headers, signal: AbortSignal.timeout(7000) }).then(r => (r.ok ? r.json() : [])).catch(() => []);
+  return { ...settings[0]?.content, weeks, events: events.map(x => x.content), form_links, faq, mentors: visibleProfiles(profiles.filter(p => p.audience === 'mentora')), mentees: visibleProfiles(profiles.filter(p => p.audience === 'mentorada')), accepts_interests: true };
 }
 
 export default async function handler(req, res) {
@@ -80,6 +97,7 @@ export default async function handler(req, res) {
   } catch { data = { ...data, mentors: [], mentees: [] }; }
   if (area === 'mentorada') return res.status(200).json(forMentees(data));
   data.avisos = avisosFor(data.avisos, 'mentora');
+  data.indicacoes = indicacoesAtivas(data.indicacoes);
   data.form_links = (data.form_links || []).filter(f => f.audience === 'mentora' && f.published === true).map(f => pick(f, ['number', 'audience', 'release_date', 'close_date', 'url', 'published']));
   data.events = (data.events || []).filter(e => e.kind !== 'Formulário' && visibleTo(e, 'mentora'));
   return res.status(200).json(data);

@@ -106,4 +106,19 @@ function renderAvisos(){
   const lista = (D.avisos || []).filter(a => a && a.active !== false && (!a.from || a.from <= hoje) && (!a.to || a.to >= hoje) && (!a.audience || a.audience === 'todas' || a.audience === 'mentora'));
   slot.innerHTML = lista.map(a => `<div class="notice aviso-item" role="note"><strong>${esc(a.title || 'Aviso')}</strong>${a.text ? `<p style="white-space:pre-line;margin:6px 0 0">${esc(a.text)}</p>` : ''}</div>`).join('');
 }
-function render(){ renderMain(); renderAvisos(); }
+function renderExtras(){
+  const main = document.getElementById('main'); if (!main || !D) return;
+  let slot = document.getElementById('extras-slot');
+  if (!slot) {
+    slot = document.createElement('section'); slot.id = 'extras-slot'; slot.style.cssText = 'max-width:900px;margin:24px auto;padding:0 16px';
+    slot.innerHTML = '<div id="extras-content"></div>';
+    main.parentNode.insertBefore(slot, main.nextSibling);
+  }
+  const card = 'background:#fff;border:1px solid #e3d6f5;border-radius:12px;padding:12px 14px';
+  const combinados = D.combinados ? `<div style="${card};margin-bottom:24px"><h2 style="font-size:1.4rem;margin:0 0 8px">Combinados da dupla</h2><div style="white-space:pre-line">${esc(D.combinados)}</div></div>` : '';
+  const faq = (D.faq || []).length ? `<h2 style="font-size:1.4rem;margin:0 0 12px">Perguntas respondidas</h2><div style="display:grid;gap:10px;margin-bottom:24px">${D.faq.map(f => `<details style="${card}"><summary><strong>${esc(f.texto)}</strong></summary><p style="white-space:pre-line;margin:8px 0 0">${esc(f.resposta || '')}</p></details>`).join('')}</div>` : '';
+  const lista = (D.indicacoes || []).filter(i => i && i.titulo);
+  const indicacoes = lista.length ? `<h2 style="font-size:1.4rem;margin:0 0 12px">Indicações e publicações</h2><ul style="list-style:none;padding:0;margin:0 0 24px;display:grid;gap:12px">${lista.map(i => `<li style="${card}"><span style="display:inline-block;font-size:.8rem;background:#f1eaff;color:#4b1e8a;border-radius:999px;padding:2px 10px;margin-bottom:6px">${esc(i.tipo || 'Indicação')}</span><div>${i.link ? `<a href="${esc(i.link)}" target="_blank" rel="noopener"><strong>${esc(i.titulo)}</strong></a>` : `<strong>${esc(i.titulo)}</strong>`}${i.autoria ? ` · ${esc(i.autoria)}` : ''}</div>${i.comentario ? `<p style="margin:6px 0 0">${esc(i.comentario)}</p>` : ''}</li>`).join('')}</ul>` : '';
+  document.getElementById('extras-content').innerHTML = combinados + faq + indicacoes;
+}
+function render(){ renderMain(); renderAvisos(); renderExtras(); }

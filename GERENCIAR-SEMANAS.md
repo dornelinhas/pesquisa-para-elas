@@ -30,3 +30,62 @@ Para ocultar de novo, desmarque e salve.
 ## Formulários e grupos
 - **Formulários**: a data de liberação e o link de cada público. O link só aparece quando estiver publicado.
 - **Links e mentoras**: Classroom, guias, calendário, grupo das mentoras e grupo das mentoradas.
+
+## Resumo e avisos
+- **Resumo**: mostra quantas semanas estão publicadas, quais estão em preparação, quais não têm resumo, os próximos encontros e as propostas recebidas. Os botões “Abrir” levam direto à aba.
+- **Avisos**: cada aviso tem título, texto, público (todas, só mentoras ou só mentoradas), período e a opção de desligar. Avisos de mentoras não chegam às mentoradas: o filtro é feito no servidor.
+- **Anexos**: no formato `Nome | https://… | tipo` (tipo opcional: PDF, Vídeo, Artigo, Documento, Site).
+- **Alterações não salvas**: o admin avisa antes de trocar de aba ou fechar a página com alterações não salvas.
+
+## Ordem das semanas
+Use **↑ Subir na ordem** e **↓ Descer na ordem** no card da semana. A ordem muda só a exibição; o número da semana não muda. Assim você não precisa renumerar o banco.
+
+## Histórico
+A aba **Histórico** mostra quem salvou ou excluiu cada item, quando e o quê. O histórico não pode ser apagado pelo site.
+Para ativá-lo, rode uma vez o arquivo `supabase/historico_alteracoes.sql` no SQL Editor do Supabase. Sem esse SQL, o admin continua salvando normalmente; só o histórico fica vazio.
+
+## Prévia
+No card de cada semana, o botão **Prévia** mostra como a semana fica, sem sair do admin. Também há links para abrir a semana no painel das mentoradas e no das mentoras.
+
+## Liberação automática
+Em cada semana há os campos **Liberar sozinha nesta data** e **Segurar**:
+- Com data preenchida, a semana é liberada sozinha naquele dia (horário de Fortaleza), sem precisar mexer no admin.
+- **Segurar** impede a liberação automática, mesmo com data passada. Use quando quiser atrasar uma semana.
+
+## Modelo de semana
+- **Salvar como modelo** guarda a estrutura da semana atual (títulos e campos).
+- Ao criar uma semana nova, marque **Usar modelo** para começar a partir dele.
+
+## Respostas dos formulários
+No **Resumo**, anote quantas pessoas já responderam cada formulário e clique em **Salvar respostas**.
+
+## Backup
+No **Resumo**, **Baixar backup completo** gera um arquivo JSON com todo o conteúdo do banco. Guarde esse arquivo em lugar seguro.
+
+## Visitas (sem cookies)
+O **Resumo** mostra as visitas dos últimos 30 dias, por página. A contagem é anônima: não guardamos quem visitou, IP nem cookies. Para ativar, rode uma vez `supabase/visitas_e_backup.sql` no SQL Editor do Supabase. Visitantes que ativarem “não rastrear” no navegador não são contados.
+
+## Indicações e publicações
+Na aba **Indicações e publicações** (grupo “Conteúdo dos painéis”), cadastre livros, artigos, publicações, podcasts e vídeos. Cada item tem tipo, título, autoria, link (precisa começar com https://), comentário e a opção “Ativa”. Os itens ativos aparecem na seção “Indicações e publicações” dos dois painéis. O campo “Quem indicou” fica só no admin e não é mostrado nos painéis. Não precisa de SQL.
+
+## Caixa de dúvidas
+As mentoradas enviam dúvidas pelo painel (nome opcional). Na aba **Caixa de dúvidas**, responda e marque como **respondida**: a pergunta e a resposta passam a aparecer em “Perguntas respondidas” para todas, sem nome. Use **arquivada** para não publicar. Para ativar, rode uma vez `supabase/acompanhamento_e_duvidas.sql` no SQL Editor do Supabase.
+
+## Acompanhamento das duplas
+Na aba **Acompanhamento das duplas**, registre o último contato e o próximo encontro de cada dupla. O Resumo mostra as duplas sem contato há mais de 14 dias. Esta aba é só do admin e não aparece nos painéis. Guarde só datas e observações curtas.
+
+## Combinados da dupla
+Na aba **Combinados da dupla**, escreva o texto dos combinados (comunicação, limites, o que não compartilhar). Ele aparece nos dois painéis.
+
+## Semanas: situação e busca
+Na lista de semanas, cada card mostra a situação (Liberada, Segurada, Rascunho ou Oculta) em cor. A caixa de busca filtra pelo número ou pelo título.
+
+## Lembretes de liberação por e-mail (opcional)
+O Resumo lista as semanas e formulários que foram liberados e ainda não tiveram aviso. O envio só aparece se estas variáveis estiverem configuradas na Vercel (Settings → Environment Variables):
+- `RESEND_API_KEY`: chave da conta Resend.
+- `AVISOS_PARA`: e-mails das destinatárias, separados por vírgula.
+- `AVISOS_DE`: remetente verificado no Resend.
+Sem essas variáveis, o site continua funcionando; só o envio de e-mail fica desligado.
+
+## Duplicar uma semana
+Use **Duplicar em rascunho** no card da semana. Escolha um dos números livres mostrados. A cópia começa como rascunho (não aparece para ninguém) e a semana original não muda.
