@@ -12,13 +12,23 @@ const visibleProfiles = rows => (rows || [])
   .map(p => pick(p, PROFILE_FIELDS))
   .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || String(a.name).localeCompare(String(b.name), 'pt-BR'));
 
+const hojeSP = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date());
+// Avisos ativos, dentro do período e do público. Filtrado no servidor: aviso de mentora não chega às mentoradas.
+export function avisosFor(list, audience) {
+  const hoje = hojeSP();
+  return (Array.isArray(list) ? list : [])
+    .filter(a => a && a.active !== false && (!a.from || a.from <= hoje) && (!a.to || a.to >= hoje) && (!a.audience || a.audience === 'todas' || a.audience === audience))
+    .map(a => pick(a, ['id', 'title', 'text', 'audience', 'from', 'to']));
+}
+
 // Mentoradas recebem somente os campos abaixo (nada das orientações das mentoras).
 export function forMentees(d) {
   return {
     ...pick(d, ['updated', 'program', 'classroom_url', 'calendar_url', 'guide_catalog', 'mentee_links', 'panel_copy']),
+    avisos: avisosFor(d.avisos, 'mentorada'),
     mentees: visibleProfiles(d.mentees),
     weeks: d.weeks.map(w => ({
-      ...pick(w, ['number', 'title', 'start', 'end', 'published', 'summary', 'concept', 'learn', 'steps', 'delivery', 'files', 'guide_refs', 'classroom_url', 'materials_url']),
+      ...pick(w, ['number', 'sort_order', 'title', 'start', 'end', 'published', 'release_on', 'hold', 'summary', 'concept', 'learn', 'steps', 'delivery', 'files', 'guide_refs', 'classroom_url', 'materials_url']),
       ...(w.publication ? { publication: pick(w.publication, ['title', 'activity', 'support']) } : {})
     })),
     events: d.events.filter(e => e.kind !== 'Formulário' && visibleTo(e, 'mentorada')).map(e => pick(e, ['id', 'date', 'title', 'kind', 'time', 'speaker', 'theme', 'description', 'meeting_url', 'recording_url'])),
@@ -29,6 +39,12 @@ export function forMentees(d) {
 
 // Cada semana vem do banco quando existe. Semana ocultada no admin (visible = false) some dos painéis.
 // Semana que ainda não existe no banco usa a versão do arquivo, para nada desaparecer.
+// Semana liberada: marcada como publicada, ou com data de liberação já chegada. "Segurar" sempre vence.
+export function liberada(w, hoje = hojeSP()) {
+  if (w.hold === true) return false;
+  return w.published === true || (!!w.release_on && String(w.release_on) <= hoje);
+}
+
 export function mergeWeeks(fileWeeks = [], dbRows = []) {
   const byNumber = new Map(fileWeeks.map(w => [Number(w.number), w]));
   for (const row of dbRows) {
@@ -36,7 +52,9 @@ export function mergeWeeks(fileWeeks = [], dbRows = []) {
     if (row.visible === false) byNumber.delete(n);
     else if (row.content) byNumber.set(n, { ...row.content, number: n });
   }
-  return [...byNumber.values()].sort((a, b) => Number(a.number) - Number(b.number));
+  // ordem de exibição: sort_order quando existe; senão, o número da semana
+  const key = w => Number(w.sort_order ?? w.number);
+  return [...byNumber.values()].sort((a, b) => key(a) - key(b) || Number(a.number) - Number(b.number)).map(w => ({ ...w, published: liberada(w) }));
 }
 
 async function live() {
@@ -61,6 +79,7 @@ export default async function handler(req, res) {
     if (v) data = { ...data, ...v, weeks: mergeWeeks(data.weeks, v.weeks) };
   } catch { data = { ...data, mentors: [], mentees: [] }; }
   if (area === 'mentorada') return res.status(200).json(forMentees(data));
+  data.avisos = avisosFor(data.avisos, 'mentora');
   data.form_links = (data.form_links || []).filter(f => f.audience === 'mentora' && f.published === true).map(f => pick(f, ['number', 'audience', 'release_date', 'close_date', 'url', 'published']));
   data.events = (data.events || []).filter(e => e.kind !== 'Formulário' && visibleTo(e, 'mentora'));
   return res.status(200).json(data);

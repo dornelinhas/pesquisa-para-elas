@@ -79,3 +79,9 @@
     targets.forEach((target, index) => { target.classList.add('scroll-reveal'); target.style.transitionDelay = (Math.min(index, 4) * 55) + 'ms'; observer.observe(target); });
   }
 })();
+
+// Contagem anônima de visitas: sem cookies e sem identificar a pessoa. Respeita "Não rastrear" do navegador.
+(function () {
+  if (navigator.doNotTrack === '1' || !navigator.sendBeacon || location.pathname.indexOf('/admin') === 0) return;
+  navigator.sendBeacon('/api/visita', new Blob([JSON.stringify({ pagina: location.pathname })], { type: 'application/json' }));
+})();

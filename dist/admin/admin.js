@@ -141,11 +141,11 @@ function field(name, value) {
 }
 
 const CAMPOS = {
-  semanas: ['title', 'start', 'end', 'published', 'summary', 'concept', 'learn', 'steps', 'materials', 'files_text', 'guide_refs_text', 'delivery', 'classroom_url', 'materials_url', 'publication_title', 'publication_activity', 'publication_support', 'publication_mentor', 'support', 'questions', 'action', 'welcome', 'exchange', 'note'],
+  semanas: ['title', 'start', 'end', 'published', 'release_on', 'hold', 'summary', 'concept', 'learn', 'steps', 'materials', 'files_text', 'guide_refs_text', 'delivery', 'classroom_url', 'materials_url', 'publication_title', 'publication_activity', 'publication_support', 'publication_mentor', 'support', 'questions', 'action', 'welcome', 'exchange', 'note'],
   agenda: ['title', 'kind', 'date', 'time', 'speaker', 'speaker_status', 'theme', 'description', 'audience', 'visible', 'card_color', 'meeting_url', 'accept_interest'],
   formularios: ['number', 'audience', 'release_date', 'close_date', 'url', 'published']
 };
-const ROTULOS = Object.assign({}, NAMES, { files_text: 'Anexos desta semana (Nome | link https, um por linha)', guide_refs_text: 'Guias da biblioteca (números separados por vírgula, ex.: 3, 7)', materials: 'Materiais de apoio (um por linha)', questions: 'Perguntas para conduzir a reunião (uma por linha)', action: 'O que fazer nesta semana', welcome: 'Acolhimento', exchange: 'Momento de troca', note: 'Lembrete sobre a atividade',  kind: 'Tipo de encontro', description: 'Descrição', accept_interest: 'Aceitar propostas de mentoras neste encontro', speaker_status: 'Status da convidada', audience: 'Onde o evento aparece', visible: 'Publicado nos painéis', card_color: 'Cor do card público', theme: 'Tema', time: 'Horário (ex.: 19h (Brasília))', date: 'Data', meeting_url: 'Link do encontro', classroom_url: 'Link do Classroom desta semana', materials_url: 'Link dos materiais desta semana', summary: 'Resumo', concept: 'Conceito', steps: 'Passos (um por linha)', delivery: 'Entrega', support: 'Como a mentora apoia', learn: 'O que a participante deve compreender', publication_title: 'Título da atividade do Classroom', publication_activity: 'Texto da atividade para publicar', publication_support: 'Material de apoio da atividade', publication_mentor: 'Orientação exclusiva da mentora', published: 'Ativar publicação programada', close_date: 'Data de encerramento', start: 'Início (AAAA-MM-DD)', end: 'Fim (AAAA-MM-DD)', release_date: 'Data de liberação', url: 'Link oficial do formulário (forms.gle)' });
+const ROTULOS = Object.assign({}, NAMES, { release_on: 'Liberar sozinha nesta data (opcional)', hold: 'Segurar: não liberar mesmo na data', files_text: 'Anexos desta semana (Nome | link https, um por linha)', guide_refs_text: 'Guias da biblioteca (números separados por vírgula, ex.: 3, 7)', materials: 'Materiais de apoio (um por linha)', questions: 'Perguntas para conduzir a reunião (uma por linha)', action: 'O que fazer nesta semana', welcome: 'Acolhimento', exchange: 'Momento de troca', note: 'Lembrete sobre a atividade',  kind: 'Tipo de encontro', description: 'Descrição', accept_interest: 'Aceitar propostas de mentoras neste encontro', speaker_status: 'Status da convidada', audience: 'Onde o evento aparece', visible: 'Publicado nos painéis', card_color: 'Cor do card público', theme: 'Tema', time: 'Horário (ex.: 19h (Brasília))', date: 'Data', meeting_url: 'Link do encontro', classroom_url: 'Link do Classroom desta semana', materials_url: 'Link dos materiais desta semana', summary: 'Resumo', concept: 'Conceito', steps: 'Passos (um por linha)', delivery: 'Entrega', support: 'Como a mentora apoia', learn: 'O que a participante deve compreender', publication_title: 'Título da atividade do Classroom', publication_activity: 'Texto da atividade para publicar', publication_support: 'Material de apoio da atividade', publication_mentor: 'Orientação exclusiva da mentora', published: 'Ativar publicação programada', close_date: 'Data de encerramento', start: 'Início (AAAA-MM-DD)', end: 'Fim (AAAA-MM-DD)', release_date: 'Data de liberação', url: 'Link oficial do formulário (forms.gle)' });
 function nice(name, value) {
   const label = esc(ROTULOS[name] || name);
   const tipo = name === 'audience' ? 'audience' : name === 'card_color' ? 'color' : typeof value === 'boolean' ? 'bool' : Array.isArray(value) && value.every(x => typeof x === 'string') ? 'list' : value && typeof value === 'object' ? 'json' : typeof value === 'number' ? 'num' : /(^start$|^end$|release_date|close_date|^date$)/.test(name) ? 'date' : /url$/.test(name) ? 'url' : 'text';
@@ -371,38 +371,163 @@ async function showFormsAdmin(rows) {
     };
   });
 }
+const MODELO_CAMPOS = ['summary', 'concept', 'learn', 'steps', 'delivery', 'support', 'questions', 'action', 'welcome', 'exchange', 'note'];
+function previaSemana(d) {
+  const f = d.querySelector('form'), v = n => (f.elements[n]?.value ?? '').trim();
+  const passos = v('steps').split('\n').filter(Boolean);
+  const arquivos = v('files_text').split('\n').filter(Boolean).map(l => l.split('|')[0].trim());
+  let dlg = document.getElementById('previa');
+  if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'previa'; document.body.appendChild(dlg); }
+  dlg.innerHTML = `<div class="previa-topo"><b>Prévia · como a mentorada vê</b><button type="button" class="ghost" id="fechar-previa">Fechar</button></div><article class="previa"><h1>${esc(v('title'))}</h1>${v('summary') ? `<p style="white-space:pre-line">${esc(v('summary'))}</p>` : ''}${v('concept') ? `<h3>Apresentação</h3><p style="white-space:pre-line">${esc(v('concept'))}</p>` : ''}${passos.length ? `<h3>Passo a passo</h3><ol>${passos.map(p => `<li>${esc(p)}</li>`).join('')}</ol>` : ''}${v('delivery') ? `<h3>Entrega</h3><p style="white-space:pre-line">${esc(v('delivery'))}</p>` : ''}${arquivos.length ? `<h3>Materiais</h3><ul>${arquivos.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}</article>`;
+  dlg.querySelector('#fechar-previa').onclick = () => dlg.close();
+  dlg.showModal();
+}
 // Anexos: uma linha por item, no formato "Nome | https://endereço".
 function parseFiles(text) {
   return String(text ?? '').split('\n').map(l => l.trim()).filter(Boolean).map(l => {
-    const [label, ...rest] = l.split('|'); const url = rest.join('|').trim();
-    if (!url) throw new Error(`Anexo sem link: “${label.trim()}”. Use o formato Nome | https://…`);
-    if (!/^https:\/\//.test(url)) throw new Error(`O link de “${label.trim()}” precisa começar com https://`);
-    return { label: label.trim() || 'Material', url };
+    const [label = '', url = '', tipo = ''] = l.split('|').map(x => x.trim());
+    if (!url) throw new Error(`Anexo sem link: “${label}”. Use o formato Nome | https://… | tipo`);
+    if (!/^https:\/\//.test(url)) throw new Error(`O link de “${label}” precisa começar com https://`);
+    return { label: label || 'Material', url, ...(tipo ? { type: tipo } : {}) };
   });
 }
 function parseNums(text) {
   return String(text ?? '').split(/[,\s]+/).filter(Boolean).map(Number).filter(n => Number.isInteger(n) && n > 0);
 }
+const hojeSP = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date());
+
+// Avisos e comunicados: ficam em "Links e mentoras" no banco (campo avisos) e aparecem nos dois painéis.
+const PUBLICOS = [['todas', 'Mentoras e mentoradas'], ['mentora', 'Só mentoras'], ['mentorada', 'Só mentoradas']];
+function avisoCard(a = {}, i = 0) {
+  const id = a.id || 'aviso-' + Date.now() + '-' + i;
+  return `<fieldset class="aviso-card" data-id="${esc(id)}"><legend>Aviso ${i + 1}${a.active === false ? ' · desligado' : ''}</legend>
+    <label>Título<input name="title" maxlength="120" value="${esc(a.title || '')}"></label>
+    <label>Texto (opcional)<textarea name="text" rows="3" maxlength="600">${esc(a.text || '')}</textarea></label>
+    <div class="dois"><label>Para quem<select name="audience">${PUBLICOS.map(([v, l]) => `<option value="${v}"${(a.audience || 'todas') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="checkbox"><input type="checkbox" name="active"${a.active !== false ? ' checked' : ''}> Ativo (aparece nos painéis)</label></div>
+    <div class="dois"><label>Mostrar a partir de<input type="date" name="from" value="${esc(a.from || '')}"></label><label>Mostrar até<input type="date" name="to" value="${esc(a.to || '')}"></label></div>
+    <button type="button" class="ghost apagar-aviso">Remover este aviso</button></fieldset>`;
+}
+async function showAvisos() {
+  const box = $('#dados');
+  const [{ content }] = await api('/api/admin?tabela=geral');
+  const lista = Array.isArray(content.avisos) ? content.avisos : [];
+  box.innerHTML = `<div class="people-intro"><h1>Avisos e comunicados</h1><p>Os avisos ativos aparecem no topo dos painéis. Escolha para quem é, o período de exibição e desligue quando não precisar mais. Não escreva dados pessoais nem links de grupos privados.</p></div>
+    <form id="avisos-form">${lista.map(avisoCard).join('') || '<p class="ajuda">Nenhum aviso cadastrado.</p>'}<div class="acoes"><button type="button" id="novo-aviso" class="ghost">+ Novo aviso</button> <button class="forte">Salvar avisos</button><span class="status" aria-live="polite"></span></div></form>`;
+  const form = box.querySelector('#avisos-form');
+  form.addEventListener('click', e => {
+    if (e.target.closest('.apagar-aviso')) { e.target.closest('.aviso-card').remove(); sujo = true; }
+    if (e.target.closest('#novo-aviso')) { form.querySelector('.acoes').insertAdjacentHTML('beforebegin', avisoCard({}, form.querySelectorAll('.aviso-card').length)); sujo = true; }
+  });
+  form.onsubmit = e => { e.preventDefault(); run(async () => {
+    const [{ content: atual }] = await api('/api/admin?tabela=geral'); // relê para não sobrescrever outros campos
+    const avisos = [...form.querySelectorAll('.aviso-card')].map((c, i) => {
+      const v = n => c.querySelector(`[name=${n}]`);
+      const title = v('title').value.trim();
+      if (!title) throw new Error(`O aviso ${i + 1} precisa de título.`);
+      const from = v('from').value, to = v('to').value;
+      if (from && to && to < from) throw new Error(`O aviso “${title}” termina antes de começar.`);
+      return { id: c.dataset.id, title, text: v('text').value.trim(), audience: v('audience').value, active: v('active').checked, from: from || null, to: to || null };
+    });
+    await api('/api/admin?tabela=geral', 'PUT', { row: { id: 'program', content: { ...atual, avisos } } });
+    await showAvisos();
+  }, 'Avisos salvos no banco. Os painéis mostram ao recarregar.', form.querySelector('.status')); };
+}
+
+// Resumo: visão geral do que está publicado e do que falta.
+async function showResumo() {
+  const box = $('#dados');
+  const [semanas, formularios, agenda, propostas] = await Promise.all(['semanas', 'formularios', 'agenda', 'propostas'].map(t => api(`/api/admin?tabela=${t}`)));
+  const hoje = hojeSP();
+  const publicadas = semanas.filter(s => s.content.published);
+  const rascunhos = semanas.filter(s => !s.content.published);
+  const semResumo = semanas.filter(s => !s.content.summary).map(s => s.content.number);
+  const formsLiberados = formularios.filter(f => f.published && f.release_date && f.release_date <= hoje).length;
+  const proximos = agenda.map(a => a.content).filter(e => e.date >= hoje).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+  const card = (titulo, corpo, aba) => `<article class="caixa"><h3>${titulo}</h3>${corpo}${aba ? `<button class="ghost" data-ir="${aba}">Abrir</button>` : ''}</article>`;
+  box.innerHTML = `<div class="people-intro"><h1>Resumo</h1><p>Uma visão rápida do que está no ar e do que falta preparar.</p></div>
+    <div class="dois">
+      ${card('Semanas', `<p><b>${publicadas.length}</b> publicadas · <b>${rascunhos.length}</b> em preparação</p>${semResumo.length ? `<p class="ajuda">Sem resumo: semanas ${semResumo.join(', ')}</p>` : ''}`, 'semanas')}
+      ${card('Formulários', `<p><b>${formsLiberados}</b> links já liberados (com data de hoje ou antes)</p>`, 'formularios')}
+      ${card('Próximos encontros', proximos.length ? proximos.map(e => `<p>${e.date.split('-').reverse().join('/')} · ${esc(e.title)}</p>`).join('') : '<p>Nenhum encontro futuro cadastrado.</p>', 'agenda')}
+      ${card('Propostas recebidas', `<p><b>${propostas.length}</b> no total</p>`, 'propostas')}
+    </div>`;
+  box.addEventListener('click', e => { const b = e.target.closest('[data-ir]'); if (b) document.querySelector(`[data-aba="${b.dataset.ir}"]`)?.click(); });
+  await resumoExtras(box);
+}
+
 // Cria uma semana nova em rascunho. Não substitui uma semana que já exista.
 function novaSemana(rows) {
   const d = document.createElement('details');
-  d.innerHTML = `<summary><span>+ Criar nova semana (rascunho)</span></summary><form><div class="campos"><label>Número da semana (1 a 15)<input type="number" name="numero" min="1" max="15" required></label><label>Título<input type="text" name="titulo" required></label><label>Início<input type="date" name="start" required></label><label>Fim<input type="date" name="end" required></label></div><p class="people-note">A semana começa como rascunho (não liberada). Depois de criar, abra-a na lista, preencha as abas e marque “Publicada”.</p><div class="acoes"><button class="forte">Criar rascunho</button><span class="status" aria-live="polite"></span></div></form>`;
+  d.innerHTML = `<summary><span>+ Criar nova semana (rascunho)</span></summary><form><div class="campos"><label>Número da semana (1 a 15)<input type="number" name="numero" min="1" max="15" required></label><label>Título<input type="text" name="titulo" required></label><label>Início<input type="date" name="start" required></label><label>Fim<input type="date" name="end" required></label></div><label class="check"><input type="checkbox" name="usar_modelo" checked> Começar com o modelo salvo (se houver)</label><p class="people-note">A semana começa como rascunho (não liberada). Depois de criar, abra-a na lista, preencha as abas e marque “Publicada”.</p><div class="acoes"><button class="forte">Criar rascunho</button><span class="status" aria-live="polite"></span></div></form>`;
   d.querySelector('form').onsubmit = e => {
     e.preventDefault();
     const f = e.target, numero = Number(f.numero.value);
     if (!Number.isInteger(numero) || numero < 1 || numero > 15) return say('Use um número de 1 a 15.');
     if (rows.some(r => Number(r.number) === numero)) return say(`A Semana ${numero} já existe. Edite-a na lista abaixo.`);
     run(async () => {
-      const content = { number: numero, title: f.titulo.value.trim(), start: f.start.value, end: f.end.value, published: false, summary: '', concept: '', learn: '', steps: [], delivery: '', materials: [], files: [], guide_refs: [], posted: [], publication: { title: '', activity: '', support: '' } };
+      const [{ content: cfg }] = await api('/api/admin?tabela=geral');
+      const modelo = f.usar_modelo?.checked && cfg?.modelo_semana ? cfg.modelo_semana : {};
+      const content = { summary: '', concept: '', learn: '', steps: [], delivery: '', ...modelo, number: numero, title: f.titulo.value.trim(), start: f.start.value, end: f.end.value, published: false, release_on: '', hold: false, materials: [], files: [], guide_refs: [], posted: [], publication: { title: '', activity: '', support: '' } };
       await api('/api/admin?tabela=semanas', 'PUT', { row: { number: numero, content, visible: true } });
-      await showData('semanas');
+      await showData('semanas', true);
     }, `Semana ${numero} criada como rascunho.`);
   };
   return d;
 }
-async function showData(tab) {
+let sujo = false; // há alterações digitadas que ainda não foram salvas
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#dados')) sujo = true; });
+window.addEventListener('beforeunload', e => { if (sujo) { e.preventDefault(); e.returnValue = ''; } });
+// Copia o conteúdo de uma semana para outra vaga livre, como rascunho. A original não muda.
+async function duplicarSemana(rows, row) {
+  const usados = new Set(rows.map(r => Number(r.number)));
+  const livres = Array.from({ length: 15 }, (_, i) => i + 1).filter(n => !usados.has(n));
+  if (!livres.length) return say('Não há vaga livre entre 1 e 15. Libere uma vaga antes de duplicar.');
+  const escolha = prompt(`Duplicar a Semana ${row.number} como rascunho. Vagas livres: ${livres.join(', ')}.\nDigite o número da nova semana:`);
+  if (escolha === null) return;
+  const numero = Number(escolha);
+  if (!livres.includes(numero)) return say('Escolha um dos números livres mostrados.');
+  run(async () => {
+    const copia = JSON.parse(JSON.stringify(row.content));
+    copia.number = numero;
+    copia.title = `${row.content.title} (cópia)`;
+    copia.published = false;
+    delete copia.sort_order;
+    await api('/api/admin?tabela=semanas', 'PUT', { row: { number: numero, content: copia, visible: true } });
+    await showData('semanas', true);
+  }, `Semana ${numero} criada como cópia em rascunho.`);
+}
+
+// Troca a posição de uma semana com a vizinha. Grava uma ordem explícita (sort_order) só nas semanas que mudaram.
+async function moverSemana(rows, row, direcao) {
+  const ordem = [...rows].sort((a, b) => Number(a.content.sort_order ?? a.content.number) - Number(b.content.sort_order ?? b.content.number) || Number(a.content.number) - Number(b.content.number));
+  const i = ordem.findIndex(r => r.content.number === row.content.number), j = i + direcao;
+  if (i < 0 || j < 0 || j >= ordem.length) return say('Esta semana já está no limite da lista.');
+  const nova = ordem.map((r, k) => ({ r, pos: k + 1 }));
+  [nova[i].pos, nova[j].pos] = [nova[j].pos, nova[i].pos];
+  const mudou = nova.filter(({ r, pos }) => Number(r.content.sort_order) !== pos);
+  run(async () => {
+    for (const { r, pos } of mudou) {
+      await api('/api/admin?tabela=semanas', 'PUT', { row: { number: r.number, content: { ...r.content, sort_order: pos }, visible: r.visible ?? true } });
+    }
+    await showData('semanas', true);
+  }, 'Ordem atualizada no banco. Os painéis mostram ao recarregar.');
+}
+
+async function showHistorico(rows) {
+  const box = $('#dados');
+  box.innerHTML = `<div class="people-intro"><h1>Histórico de alterações</h1><p>Registro das últimas alterações salvas pelo admin: quem salvou, quando e o que foi alterado. Este registro não pode ser apagado pelo site.</p></div>` +
+    (rows.length ? `<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Quando (Fortaleza)</th><th>Quem</th><th>Ação</th><th>Onde</th><th>O que</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(new Date(r.feito_em).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza' }))}</td><td>${esc(r.quem || '')}</td><td>${r.acao === 'excluiu' ? 'Excluiu' : 'Salvou'}</td><td>${esc(r.tabela)}</td><td>${esc(r.resumo || '')}</td></tr>`).join('')}</tbody></table></div>` : '<p>Nenhuma alteração registrada ainda.</p>');
+}
+
+async function showData(tab, salvou = false) {
+  if (!salvou && sujo && !confirm('Há alterações não salvas nesta aba. Trocar de aba mesmo assim?')) return;
+  sujo = false;
   const box = $('#dados'); box.innerHTML = '';
+  if (tab === 'avisos') return showAvisos();
+  if (tab === 'resumo') return showResumo();
   const rows = await api(`/api/admin?tabela=${tab}`);
+  if (tab === 'historico') return showHistorico(rows);
   if (tab === 'pessoas') return showPeople(rows);
   if (tab === 'formularios') return showFormsAdmin(rows);
   if (tab === 'semanas') box.innerHTML = '<div class="people-intro"><h1>Semanas e atividades</h1><p>Edite o conteúdo exibido em cada semana, a entrega, os textos do Classroom e os links. A opção “Liberada nos painéis” é manual: as datas organizam o percurso, mas não liberam uma atividade automaticamente.</p></div>';
@@ -414,7 +539,7 @@ async function showData(tab) {
   if (tab === 'semanas') box.appendChild(novaSemana(rows));
   rows.forEach(row => {
     const flat = tab === 'formularios';
-    const data = flat ? Object.fromEntries(Object.entries(row).filter(([k]) => k !== '_novo')) : { ...row.content, ...(tab === 'semanas' ? { files_text: (row.content?.files || []).map(x => `${x.label} | ${x.url}`).join('\n'), guide_refs_text: (row.content?.guide_refs || []).join(', '), publication_title: row.content?.publication?.title || '', publication_activity: row.content?.publication?.activity || '', publication_support: row.content?.publication?.support || '', publication_mentor: row.content?.publication?.mentor || '' } : {}), ...(tab === 'agenda' ? { id: row.content?.id || row.id, date: row.content?.date || row.event_date || '', visible: row.visible !== false } : {}) };
+    const data = flat ? Object.fromEntries(Object.entries(row).filter(([k]) => k !== '_novo')) : { ...row.content, ...(tab === 'semanas' ? { files_text: (row.content?.files || []).map(x => `${x.label} | ${x.url}${x.type ? ' | ' + x.type : ''}`).join('\n'), guide_refs_text: (row.content?.guide_refs || []).join(', '), publication_title: row.content?.publication?.title || '', publication_activity: row.content?.publication?.activity || '', publication_support: row.content?.publication?.support || '', publication_mentor: row.content?.publication?.mentor || '' } : {}), ...(tab === 'agenda' ? { id: row.content?.id || row.id, date: row.content?.date || row.event_date || '', visible: row.visible !== false } : {}) };
     const title = row._novo ? '+ Adicionar novo' : tab === 'semanas' ? `Semana ${data.number}: ${data.title}` : tab === 'agenda' ? `${data.title || 'Encontro sem título'}` : flat ? `Formulário ${data.number} · ${data.audience}` : `Configurações: ${row.id}`;
     const d = document.createElement('details');
     const keys = CAMPOS[tab] ? CAMPOS[tab].filter(k => k in data || row._novo || (tab === 'semanas' && k.startsWith('publication_') || tab === 'agenda' && ['audience', 'card_color'].includes(k))) : Object.keys(data).filter(k => !FIXED.includes(k));
@@ -428,7 +553,18 @@ async function showData(tab) {
       if (tab === 'agenda') { const { visible, ...content } = next; return { id: next.id, event_date: next.date, content, visible: visible !== false }; }
       return { id: row.id, content: next };
     };
-    d.querySelector('form').onsubmit = e => { e.preventDefault(); run(async () => { await api(`/api/admin?tabela=${tab}`, 'PUT', { row: build() }); await showData(tab); }, 'Salvo no banco. Os painéis mostram a alteração ao recarregar.'); };
+    if (tab === 'semanas' && !row._novo) {
+      d.querySelector('form').insertAdjacentHTML('beforebegin', `<div class="acoes ordem"><button type="button" class="ghost" data-mover="-1">↑ Subir na ordem</button><button type="button" class="ghost" data-mover="1">↓ Descer na ordem</button><button type="button" class="ghost" data-duplicar="1">Duplicar em rascunho</button><a href="/mentoradas/#percurso" target="_blank" rel="noopener">Ver no painel das mentoradas</a><a href="/mentoras/#percurso" target="_blank" rel="noopener">Ver no painel das mentoras</a></div>`);
+      d.querySelector('.ordem').insertAdjacentHTML('beforeend', '<button type="button" class="ghost" data-acao="previa">Ver prévia</button><button type="button" class="ghost" data-acao="modelo">Salvar como modelo</button>');
+      d.addEventListener('click', e => {
+        const b = e.target.closest('[data-mover]'); if (b) moverSemana(rows, row, Number(b.dataset.mover));
+        if (e.target.closest('[data-duplicar]')) duplicarSemana(rows, row);
+        const a = e.target.closest('[data-acao]'); if (!a) return;
+        if (a.dataset.acao === 'previa') previaSemana(d);
+        if (a.dataset.acao === 'modelo') { const c = build().content, modelo = {}; for (const k of MODELO_CAMPOS) if (c[k] !== undefined) modelo[k] = c[k]; run(async () => { const [{ content: atual }] = await api('/api/admin?tabela=geral'); await api('/api/admin?tabela=geral', 'PUT', { row: { id: 'program', content: { ...atual, modelo_semana: modelo } } }); }, 'Modelo salvo. Novas semanas podem começar com ele.'); }
+      });
+    }
+    d.querySelector('form').onsubmit = e => { e.preventDefault(); run(async () => { await api(`/api/admin?tabela=${tab}`, 'PUT', { row: build() }); await showData(tab, true); }, 'Salvo no banco. Os painéis mostram a alteração ao recarregar.'); };
     d.querySelector('.apagar')?.addEventListener('click', () => { if (confirm('Excluir este item?')) run(async () => { await api(`/api/admin?tabela=${tab}`, 'DELETE', { row }); d.remove(); }, 'Excluído.'); });
     box.appendChild(d);
   });
@@ -568,4 +704,71 @@ async function showConteudos() {
     await api('/api/site', 'PUT', { slug: 'conteudos', content: conteudos });
     await api('/api/site', 'PUT', { slug: 'links', content: links });
   }, 'Conteúdos publicados. O site atualiza em instantes.');
+}
+
+// Menu: no celular abre e fecha; ao escolher uma área, fecha sozinho.
+document.querySelector('.menu-toggle')?.addEventListener('click', e => {
+  const aberto = $('#menu').classList.toggle('aberto');
+  e.currentTarget.setAttribute('aria-expanded', String(aberto));
+});
+document.querySelectorAll('#menu [data-aba]').forEach(b => b.addEventListener('click', () => {
+  $('#menu').classList.remove('aberto');
+  document.querySelector('.menu-toggle')?.setAttribute('aria-expanded', 'false');
+}));
+
+// Blocos extras do Resumo: avisos pendentes, visitas, respostas dos formulários e backup.
+async function resumoExtras(box) {
+  const extra = document.createElement('div');
+  extra.className = 'resumo-extra';
+  extra.innerHTML = '<p class="ajuda">Carregando…</p>';
+  box.appendChild(extra);
+  const [avisos, geral, visitas] = await Promise.all([
+    api('/api/avisos').catch(() => null),
+    api('/api/admin?tabela=geral').catch(() => [{ content: {} }]),
+    api('/api/admin?tabela=visitas').catch(() => [])
+  ]);
+  const cfg = geral[0]?.content || {};
+  const respostas = cfg.respostas || {};
+  const limite = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  const porPagina = {};
+  (visitas || []).filter(v => v.dia >= limite).forEach(v => { porPagina[v.pagina] = (porPagina[v.pagina] || 0) + v.total; });
+  const topo = Object.entries(porPagina).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const pendentes = avisos?.pendentes || [];
+  extra.innerHTML = `
+    <div class="dois">
+      <article class="caixa"><h3>Liberações sem aviso</h3>
+        ${pendentes.length ? `<ul>${pendentes.map(p => `<li>${esc(p.titulo)}</li>`).join('')}</ul>` : '<p>Tudo avisado.</p>'}
+        ${avisos?.envio ? `<button class="forte" id="enviar-avisos" ${pendentes.length ? '' : 'disabled'}>Enviar avisos agora</button>` : '<p class="ajuda">Envio por e-mail não configurado. Na Vercel, configure RESEND_API_KEY, AVISOS_PARA (destinatários separados por vírgula) e AVISOS_DE (remetente verificado).</p>'}
+        <span class="status" id="status-avisos" aria-live="polite"></span>
+      </article>
+      <article class="caixa"><h3>Visitas nos últimos 30 dias</h3>
+        ${topo.length ? `<table class="tabela"><thead><tr><th>Página</th><th>Visitas</th></tr></thead><tbody>${topo.map(([p, t]) => `<tr><td>${esc(p)}</td><td>${t}</td></tr>`).join('')}</tbody></table>` : '<p>Ainda sem visitas registradas. A contagem começa depois do SQL de visitas.</p>'}
+        <p class="ajuda">Contagem anônima: não guardamos quem visitou, nem IP ou cookies.</p>
+      </article>
+      <article class="caixa"><h3>Respostas recebidas</h3>
+        <p class="ajuda">Anote quantas pessoas já responderam cada formulário. Atualize quando quiser.</p>
+        <form id="respostas-form" class="dois">${[1, 2, 3, 4, 5, 6].map(n => `<label>Formulário ${n}<input type="number" min="0" name="r${n}" value="${esc(respostas[n] ?? '')}"></label>`).join('')}<div class="acoes"><button class="forte">Salvar respostas</button><span class="status" aria-live="polite"></span></div></form>
+      </article>
+      <article class="caixa"><h3>Backup</h3>
+        <p>Baixa todo o conteúdo do banco em um arquivo JSON. Guarde esse arquivo em um lugar seguro.</p>
+        <button class="forte" id="baixar-backup">Baixar backup completo</button>
+        <span class="status" id="status-backup" aria-live="polite"></span>
+      </article>
+    </div>`;
+  extra.querySelector('#enviar-avisos')?.addEventListener('click', () => run(async () => {
+    const r = await api('/api/avisos', 'POST', {});
+    if (r.enviados === 0) throw new Error('Nada novo para enviar.');
+    await showResumo();
+  }, 'Avisos enviados e marcados.', extra.querySelector('#status-avisos')));
+  extra.querySelector('#respostas-form').onsubmit = e => { e.preventDefault(); const f = e.target; const respostasNovas = {}; for (let n = 1; n <= 6; n++) { const v = f.elements['r' + n].value; if (v !== '') respostasNovas[n] = Math.max(0, Math.floor(Number(v))); } run(async () => {
+    const [{ content: atual }] = await api('/api/admin?tabela=geral');
+    await api('/api/admin?tabela=geral', 'PUT', { row: { id: 'program', content: { ...atual, respostas: respostasNovas } } });
+  }, 'Respostas salvas no banco.', f.querySelector('.status')); };
+  extra.querySelector('#baixar-backup').onclick = () => run(async () => {
+    const r = await fetch('/api/admin?tabela=exportar', { credentials: 'same-origin' });
+    if (!r.ok) throw new Error('Não foi possível gerar o backup. Tente novamente.');
+    const blob = await r.blob(); const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `backup-pesquisa-para-elas-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }, 'Backup baixado.', extra.querySelector('#status-backup'));
 }

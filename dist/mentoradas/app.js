@@ -137,7 +137,7 @@ function agendaResults() {
   const events = agendaEvents();
   return `<p class="results-count" role="status">${events.length} ${events.length === 1 ? 'encontro' : 'encontros'}</p>${events.map(eventCard).join('') || '<div class="empty"><h3>Nenhum encontro neste recorte</h3><p>Escolha outro mês ou ajuste os filtros para consultar a agenda.</p>' + button('agenda-reset', 'Limpar filtros', 'button small outline') + '</div>'}`;
 }
-function render() {
+function renderMain() {
   page = location.hash.slice(1); if (!views[page]) page = 'inicio';
   $('#breadcrumb').textContent = labels()[page];
   document.querySelectorAll('nav [data-page]').forEach(a => { a.classList.toggle('active', a.dataset.page === page); const target = [...a.querySelectorAll('span')].find(s => !s.classList.contains('material-symbols-outlined')); if (target && labels()[a.dataset.page]) target.textContent = labels()[a.dataset.page]; });
@@ -202,3 +202,14 @@ document.addEventListener('click', event => {
   if (event.target.closest('[data-retry-panel]')) loadPanel();
 });
 loadPanel();
+
+// Avisos da coordenação: aparecem no topo de todas as páginas do painel.
+function renderAvisos(){
+  const main = document.getElementById('main'); if (!main || !D) return;
+  let slot = document.getElementById('avisos-slot');
+  if (!slot) { slot = document.createElement('section'); slot.id = 'avisos-slot'; slot.setAttribute('aria-live', 'polite'); main.parentNode.insertBefore(slot, main); }
+  const hoje = today();
+  const lista = (D.avisos || []).filter(a => a && a.active !== false && (!a.from || a.from <= hoje) && (!a.to || a.to >= hoje) && (!a.audience || a.audience === 'todas' || a.audience === 'mentorada'));
+  slot.innerHTML = lista.map(a => `<div class="notice aviso-item" role="note"><strong>${esc(a.title || 'Aviso')}</strong>${a.text ? `<p style="white-space:pre-line;margin:6px 0 0">${esc(a.text)}</p>` : ''}</div>`).join('');
+}
+function render(){ renderMain(); renderAvisos(); }

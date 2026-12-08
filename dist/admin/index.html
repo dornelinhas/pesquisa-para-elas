@@ -1,6 +1,17 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" type="image/svg+xml" href="/assets/science-favicon.svg"><title>Admin · Pesquisa para Elas</title><link rel="stylesheet" href="/admin/admin.css"><script src="/admin/admin.js" defer></script></head>
-<body><header><div class="topbar"><b>Pesquisa para Elas · Admin</b></div><div class="tabs" role="tablist" aria-label="Áreas do admin"><button data-aba="site">Editar site</button><button data-aba="semanas">Conteúdo das semanas</button><button data-aba="materiais">Materiais</button><button data-aba="conteudos">Conteúdos do site</button><button data-aba="agenda">Eventos e agenda</button><button data-aba="formularios">Formulários</button><button data-aba="paineis">Textos dos painéis</button><button data-aba="geral">Links e mentoras</button><button data-aba="pessoas">Pessoas e murais</button><button data-aba="propostas">Propostas</button><span class="sep" aria-hidden="true"></span><a href="/mentoras/">Painel mentoras</a><a href="/mentoradas/">Painel mentoradas</a><a class="sair" href="/api/session?sair=1">Sair</a></div></header>
+<body>
+<header class="topo"><button class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu">☰</button><div class="marca"><span class="marca-logo" aria-hidden="true">P</span><div><b>Pesquisa para Elas</b><small>Painel de gestão</small></div></div><a class="sair" href="/api/session?sair=1">Sair</a></header>
+<div class="shell">
+<nav id="menu" class="menu" aria-label="Áreas do admin">
+  <div class="grupo"><h2>Começo</h2><button data-aba="resumo" class="ativa">Resumo</button><button data-aba="avisos">Avisos e comunicados</button><button data-aba="historico">Histórico</button></div>
+  <div class="grupo"><h2>Conteúdo dos painéis</h2><button data-aba="semanas">Semanas e atividades</button><button data-aba="materiais">Materiais</button><button data-aba="paineis">Textos dos painéis</button><button data-aba="conteudos">Conteúdos do site</button></div>
+  <div class="grupo"><h2>Agenda</h2><button data-aba="agenda">Eventos e agenda</button><button data-aba="formularios">Formulários</button></div>
+  <div class="grupo"><h2>Pessoas</h2><button data-aba="pessoas">Pessoas e murais</button><button data-aba="propostas">Propostas recebidas</button></div>
+  <div class="grupo"><h2>Configurações</h2><button data-aba="geral">Links e mentoras</button><button data-aba="site">Editar páginas do site</button></div>
+  <div class="grupo ver"><h2>Ver como fica</h2><a href="/mentoras/" target="_blank" rel="noopener">Painel das mentoras ↗</a><a href="/mentoradas/" target="_blank" rel="noopener">Painel das mentoradas ↗</a><a href="/" target="_blank" rel="noopener">Site público ↗</a></div>
+</nav>
+<main class="main">
 <p id="aviso" role="status"></p><p class="orientacao">Semanas/atividades, agenda, formulários, materiais, links e murais alimentam os painéis. Use “Textos dos painéis” para editar títulos e orientações de cada aba. A publicação de atividades é manual. Formulários podem ser programados por público, com data de abertura e encerramento; o link só aparece durante o período ativo. Em Pessoas e murais, edite equipe, mentoras e mentoradas; nomes, bios e fotos só aparecem no site quando a autorização estiver registrada.</p>
 <section id="site">
 <div class="barra"><label>Página <select id="pagina"><option value="index">Início</option><option value="pesquisa-2026">Pesquisa 2026</option><option value="edicao-2025">Pesquisa 2025</option><option value="edicao-2024">Pesquisa 2024</option><option value="mural-2026">Mural 2026</option><option value="mural-2025">Mural 2025</option><option value="mural-2024">Mural 2024</option><option value="equipe">Equipe</option><option value="sobre">Sobre</option><option value="parceiros">Parceiros</option><option value="eventos">Eventos</option></select></label>
@@ -9,4 +20,4 @@
 <div class="barra" id="cores"><span>Cores:</span><label>Principal <input type="color" data-cor="primary" value="#6026A5"></label><label>Destaque <input type="color" data-cor="accent" value="#FFD84D"></label><label>Fundo <input type="color" data-cor="surface" value="#FAF8F4"></label><label>Lavanda <input type="color" data-cor="primary-container" value="#EEE5FA"></label><label>Texto <input type="color" data-cor="on-surface" value="#29252d"></label><button id="salvar-cores">Salvar cores</button></div>
 <iframe id="quadro" title="Página em edição"></iframe></section>
 <section id="dados" hidden></section>
-</body></html>
+</main></div></body></html>

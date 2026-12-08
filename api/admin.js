@@ -6,8 +6,24 @@ const TABLES = {
   geral: { t: 'ppe_settings', order: 'id', id: ['id'] },
   formularios: { t: 'ppe_form_links', order: 'number', id: ['number', 'audience'] },
   pessoas: { t: 'ppe_profiles', order: 'audience.asc,sort_order.asc,name.asc', id: ['id'] },
-  propostas: { t: 'ppe_interests', order: 'created_at.desc', id: ['id'], readOnly: true }
+  propostas: { t: 'ppe_interests', order: 'created_at.desc', id: ['id'], readOnly: true },
+  historico: { t: 'ppe_historico', order: 'feito_em.desc', id: ['id'], readOnly: true },
+  visitas: { t: 'ppe_visitas', order: 'dia.desc', id: ['dia', 'pagina'], readOnly: true }
 };
+
+// Registro das alterações feitas no admin. Falha ao registrar não desfaz a alteração já confirmada.
+async function registrar(headers, url, tabela, acao, row) {
+  const resumo = String(row?.content?.title || row?.content?.name || row?.content?.program || row?.id || row?.number || tabela).slice(0, 200);
+  const chave = JSON.stringify(row?.id ?? row?.number ?? row?.audience ?? '').slice(0, 200);
+  try {
+    await fetch(`${url}/rest/v1/ppe_historico`, {
+      method: 'POST',
+      headers: { ...headers, Prefer: 'return=minimal' },
+      body: JSON.stringify({ tabela, acao, chave, resumo }),
+      signal: AbortSignal.timeout(5000)
+    });
+  } catch { /* o histórico é auxiliar */ }
+}
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -21,6 +37,20 @@ export default async function handler(req, res) {
     try { const body = await response?.json(); detail = body?.message || body?.details || body?.hint || ''; } catch {}
     return res.status(502).json({ error: detail ? `O banco recusou: ${detail}` : 'O banco recusou a alteração. Revise os campos e tente novamente.' });
   };
+
+  // Backup completo: baixa todas as tabelas de conteúdo em um arquivo JSON
+  if (req.method === 'GET' && req.query?.tabela === 'exportar') {
+    const tabelas = ['ppe_weeks', 'ppe_events', 'ppe_settings', 'ppe_form_links', 'ppe_profiles', 'ppe_site', 'ppe_interests', 'ppe_historico'];
+    const resultados = await Promise.allSettled(tabelas.map(async t => {
+      const r = await fetch(`${url}/rest/v1/${t}?select=*`, { headers, signal: AbortSignal.timeout(15000) });
+      if (!r.ok) throw Error(t);
+      return r.json();
+    }));
+    const dados = {}, faltou = [];
+    resultados.forEach((x, i) => { if (x.status === 'fulfilled') dados[tabelas[i]] = x.value; else faltou.push(tabelas[i]); });
+    res.setHeader('Content-Disposition', `attachment; filename="backup-pesquisa-para-elas-${new Date().toISOString().slice(0, 10)}.json"`);
+    return res.status(200).json({ gerado_em: new Date().toISOString(), tabelas_nao_lidas: faltou, ...dados });
+  }
 
   if (req.method === 'POST' && req.query?.acao === 'foto') {
     const m = /^data:image\/(webp|jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body?.data || ''));
@@ -145,6 +175,7 @@ export default async function handler(req, res) {
     if (!Array.isArray(saved) || saved.length !== 1 || !same(row, saved[0])) {
       return res.status(502).json({ error: 'A alteração não foi confirmada na releitura do Supabase. Nada foi sinalizado como salvo; recarregue e tente novamente.' });
     }
+    await registrar(headers, url, req.query.tabela, 'salvou', row);
     return res.status(200).json({ ok: true, row: saved[0] });
   }
   if (req.method === 'DELETE' && ['agenda', 'formularios', 'pessoas'].includes(req.query.tabela)) {
@@ -154,6 +185,7 @@ export default async function handler(req, res) {
     if (!Array.isArray(remaining) || remaining.length !== 0) {
       return res.status(502).json({ error: 'O Supabase não confirmou a exclusão. Recarregue a lista antes de tentar novamente.' });
     }
+    await registrar(headers, url, req.query.tabela, 'excluiu', row);
     return res.status(200).json({ ok: true });
   }
   return res.status(405).json({ error: 'Método não permitido.' });
