@@ -141,11 +141,11 @@ function field(name, value) {
 }
 
 const CAMPOS = {
-  semanas: ['title', 'start', 'end', 'published', 'release_on', 'hold', 'summary', 'concept', 'learn', 'steps', 'materials', 'files_text', 'guide_refs_text', 'delivery', 'classroom_url', 'materials_url', 'publication_title', 'publication_activity', 'publication_support', 'publication_mentor', 'support', 'questions', 'action', 'welcome', 'exchange', 'note'],
+  semanas: ['title', 'start', 'end', 'published', 'release_on', 'hold', 'summary', 'habilidade', 'preparacao_mentora', 'concept', 'learn', 'steps', 'materials', 'files_text', 'guide_refs_text', 'delivery', 'classroom_url', 'materials_url', 'publication_title', 'publication_activity', 'publication_support', 'publication_mentor', 'support', 'questions', 'action', 'welcome', 'exchange', 'note'],
   agenda: ['title', 'kind', 'date', 'time', 'speaker', 'speaker_status', 'theme', 'description', 'audience', 'visible', 'card_color', 'meeting_url', 'accept_interest'],
   formularios: ['number', 'audience', 'release_date', 'close_date', 'url', 'published']
 };
-const ROTULOS = Object.assign({}, NAMES, { release_on: 'Liberar sozinha nesta data (opcional)', hold: 'Segurar: não liberar mesmo na data', files_text: 'Anexos desta semana (Nome | link https, um por linha)', guide_refs_text: 'Guias da biblioteca (números separados por vírgula, ex.: 3, 7)', materials: 'Materiais de apoio (um por linha)', questions: 'Perguntas para conduzir a reunião (uma por linha)', action: 'O que fazer nesta semana', welcome: 'Acolhimento', exchange: 'Momento de troca', note: 'Lembrete sobre a atividade',  kind: 'Tipo de encontro', description: 'Descrição', accept_interest: 'Aceitar propostas de mentoras neste encontro', speaker_status: 'Status da convidada', audience: 'Onde o evento aparece', visible: 'Publicado nos painéis', card_color: 'Cor do card público', theme: 'Tema', time: 'Horário (ex.: 19h (Brasília))', date: 'Data', meeting_url: 'Link do encontro', classroom_url: 'Link do Classroom desta semana', materials_url: 'Link dos materiais desta semana', summary: 'Resumo', concept: 'Conceito', steps: 'Passos (um por linha)', delivery: 'Entrega', support: 'Como a mentora apoia', learn: 'O que a participante deve compreender', publication_title: 'Título da atividade do Classroom', publication_activity: 'Texto da atividade para publicar', publication_support: 'Material de apoio da atividade', publication_mentor: 'Orientação exclusiva da mentora', published: 'Ativar publicação programada', close_date: 'Data de encerramento', start: 'Início (AAAA-MM-DD)', end: 'Fim (AAAA-MM-DD)', release_date: 'Data de liberação', url: 'Link oficial do formulário (forms.gle)' });
+const ROTULOS = Object.assign({}, NAMES, { habilidade: 'Habilidade trabalhada nesta semana (ex.: comunicação, metas)', preparacao_mentora: 'Preparação de 15 minutos para a mentora (aparece só no painel das mentoras)', release_on: 'Liberar sozinha nesta data (opcional)', hold: 'Segurar: não liberar mesmo na data', files_text: 'Anexos desta semana (Nome | link https, um por linha)', guide_refs_text: 'Guias da biblioteca (números separados por vírgula, ex.: 3, 7)', materials: 'Materiais de apoio (um por linha)', questions: 'Perguntas para conduzir a reunião (uma por linha)', action: 'O que fazer nesta semana', welcome: 'Acolhimento', exchange: 'Momento de troca', note: 'Lembrete sobre a atividade',  kind: 'Tipo de encontro', description: 'Descrição', accept_interest: 'Aceitar propostas de mentoras neste encontro', speaker_status: 'Status da convidada', audience: 'Onde o evento aparece', visible: 'Publicado nos painéis', card_color: 'Cor do card público', theme: 'Tema', time: 'Horário (ex.: 19h (Brasília))', date: 'Data', meeting_url: 'Link do encontro', classroom_url: 'Link do Classroom desta semana', materials_url: 'Link dos materiais desta semana', summary: 'Resumo', concept: 'Conceito', steps: 'Passos (um por linha)', delivery: 'Entrega', support: 'Como a mentora apoia', learn: 'O que a participante deve compreender', publication_title: 'Título da atividade do Classroom', publication_activity: 'Texto da atividade para publicar', publication_support: 'Material de apoio da atividade', publication_mentor: 'Orientação exclusiva da mentora', published: 'Ativar publicação programada', close_date: 'Data de encerramento', start: 'Início (AAAA-MM-DD)', end: 'Fim (AAAA-MM-DD)', release_date: 'Data de liberação', url: 'Link oficial do formulário (forms.gle)' });
 function nice(name, value) {
   const label = esc(ROTULOS[name] || name);
   const tipo = name === 'audience' ? 'audience' : name === 'card_color' ? 'color' : typeof value === 'boolean' ? 'bool' : Array.isArray(value) && value.every(x => typeof x === 'string') ? 'list' : value && typeof value === 'object' ? 'json' : typeof value === 'number' ? 'num' : /(^start$|^end$|release_date|close_date|^date$)/.test(name) ? 'date' : /url$/.test(name) ? 'url' : 'text';
@@ -554,6 +554,111 @@ function statusSemana(row) {
   return { cls: 'rascunho', txt: 'Rascunho' };
 }
 
+// Verificar links: testa em lotes e mostra só os que falham.
+async function showLinks() {
+  sujo = false;
+  const box = $('#dados');
+  box.innerHTML = `<div class="people-intro"><h1>Verificar links</h1><p>Testa os links de anexos, formulários, Classroom, encontros e gravações. Pode levar alguns segundos. Os que falham precisam ser corrigidos na aba correspondente.</p></div><div class="acoes"><button class="forte" id="verificar-links">Verificar agora</button><span class="status" id="status-links" aria-live="polite"></span></div><div id="resultado-links"></div>`;
+  box.querySelector('#verificar-links').onclick = async () => {
+    const st = $('#status-links'), res = $('#resultado-links');
+    res.innerHTML = '';
+    let pagina = 0, total = Infinity, todos = [];
+    try {
+      while (pagina * 8 < total) {
+        const r = await api(`/api/links?pagina=${pagina}`);
+        total = r.total; todos = todos.concat(r.itens); pagina++;
+        st.textContent = `Verificados ${Math.min(pagina * 8, total)} de ${total}…`;
+      }
+      const ruins = todos.filter(i => !i.ok);
+      st.textContent = `${todos.length} links verificados. ${ruins.length} com problema.`;
+      res.innerHTML = ruins.length ? `<table class="tabela"><thead><tr><th>Onde</th><th>Endereço</th><th>Resultado</th></tr></thead><tbody>${ruins.map(i => `<tr><td>${esc(i.onde)}</td><td style="word-break:break-all">${esc(i.url)}</td><td>${esc(String(i.status))}</td></tr>`).join('')}</tbody></table>` : '<p>Todos os links responderam.</p>';
+    } catch (e) { st.textContent = e.message || 'Não foi possível verificar.'; }
+  };
+}
+
+// Imprimir semanas: monta uma versão só de texto e abre a janela de impressão.
+function imprimirSemanas(rows) {
+  const div = document.createElement('div');
+  div.id = 'impressao';
+  div.innerHTML = '<h1>Semanas do programa</h1>' + rows.map(r => {
+    const c = r.content || {};
+    return `<section><h2>Semana ${esc(r.number)}: ${esc(c.title || '')}</h2><p>${esc(c.summary || '')}</p>${(c.steps || []).length ? `<ol>${c.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}</section>`;
+  }).join('');
+  document.body.appendChild(div);
+  const fim = () => { div.remove(); window.removeEventListener('afterprint', fim); };
+  window.addEventListener('afterprint', fim);
+  window.print();
+}
+
+// Gráficos simples (barras) e planilhas CSV no Resumo.
+function baixarCSV(nome, linhas) {
+  if (!linhas.length) { alert('Ainda não há dados para baixar.'); return; }
+  const cel = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
+  const cols = Object.keys(linhas[0]);
+  const txt = '﻿' + [cols.join(','), ...linhas.map(l => cols.map(c => cel(l[c])).join(','))].join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' }));
+  a.download = nome;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function resumoGraficos(extra, visitas, respostas) {
+  const dias = {};
+  (visitas || []).forEach(v => { dias[v.dia] = (dias[v.dia] || 0) + v.total; });
+  const ultimos = Object.keys(dias).sort().slice(-30);
+  const maxDia = Math.max(1, ...ultimos.map(d => dias[d]));
+  const barras = (itens, max) => itens.map(([rotulo, valor]) => `<div class="barra-linha"><span>${esc(rotulo)}</span><div class="barra" style="width:${Math.round(valor / max * 100)}%"></div><b>${valor}</b></div>`).join('');
+  const formsResp = Object.entries(respostas || {}).filter(([, v]) => Number(v) > 0).map(([n, v]) => [`Formulário ${n}`, Number(v)]);
+  const maxForm = Math.max(1, ...formsResp.map(x => x[1]));
+  const dois = extra.querySelector('.dois');
+  if (!dois) return;
+  dois.insertAdjacentHTML('beforeend', `<article class="caixa"><h3>Visitas por dia</h3>${ultimos.length ? barras(ultimos.map(d => [d.slice(5).split('-').reverse().join('/'), dias[d]]), maxDia) : '<p>Ainda sem visitas registradas.</p>'}</article>
+    <article class="caixa"><h3>Respostas por formulário</h3>${formsResp.length ? barras(formsResp, maxForm) : '<p>Nenhuma resposta anotada ainda.</p>'}</article>
+    <article class="caixa"><h3>Planilhas</h3><p class="ajuda">Baixe para abrir no Excel ou Google Planilhas.</p><div class="acoes"><button class="ghost" data-csv="propostas">Propostas (CSV)</button><button class="ghost" data-csv="avaliacoes">Avaliações (CSV)</button><button class="ghost" data-csv="respostas">Respostas dos formulários (CSV)</button></div></article>`);
+  extra.addEventListener('click', async e => {
+    const b = e.target.closest('[data-csv]'); if (!b) return;
+    const quem = b.dataset.csv;
+    if (quem === 'respostas') return baixarCSV('respostas-formularios.csv', Object.entries(respostas || {}).map(([n, v]) => ({ formulario: n, respostas: v })));
+    const linhas = await api(`/api/admin?tabela=${quem}`).catch(() => []);
+    const limpas = linhas.map(l => { const { id, ...rest } = l; return rest; });
+    baixarCSV(`${quem}.csv`, limpas);
+  });
+}
+
+// Rascunho automático: o texto em edição fica salvo neste navegador até você salvar ou descartar.
+const PREFIXO_RASCUNHO = 'ppe_rascunho|';
+function chaveRascunho(el) { const cont = el.closest('[data-id]'); return `${PREFIXO_RASCUNHO}${window.abaAtual || ''}|${cont?.dataset.id || 'geral'}|${el.name}`; }
+function limparRascunhos(tab) { try { Object.keys(localStorage).filter(k => k.startsWith(`${PREFIXO_RASCUNHO}${tab}|`)).forEach(k => localStorage.removeItem(k)); } catch {} }
+function bannerRascunhos() {
+  const box = document.getElementById('dados');
+  if (!box || box.querySelector('#rascunhos-banner')) return;
+  const tab = window.abaAtual || '';
+  let ks = [];
+  try { ks = Object.keys(localStorage).filter(k => k.startsWith(`${PREFIXO_RASCUNHO}${tab}|`)); } catch {}
+  if (!ks.length) return;
+  const div = document.createElement('div');
+  div.id = 'rascunhos-banner'; div.className = 'rascunho-aviso';
+  div.innerHTML = '<p><strong>Há um rascunho não salvo nesta aba.</strong> Quer recuperar o que estava escrito?</p><button type="button" class="forte" id="restaurar-rascunho">Restaurar rascunho</button> <button type="button" class="ghost" id="descartar-rascunho">Descartar</button>';
+  box.prepend(div);
+  div.querySelector('#restaurar-rascunho').onclick = () => {
+    ks.forEach(k => {
+      const partes = k.split('|'); const nome = partes.pop(); const id = partes.pop();
+      let v; try { v = JSON.parse(localStorage.getItem(k) || '{}').v; } catch { return; }
+      const cont = id === 'geral' ? box.querySelector('form') : box.querySelector(`[data-id="${CSS.escape(id)}"]`);
+      const el = cont?.querySelector(`[name="${CSS.escape(nome)}"]`);
+      if (el && el.type !== 'checkbox' && v !== undefined) { el.value = v; sujo = true; }
+    });
+    div.remove();
+  };
+  div.querySelector('#descartar-rascunho').onclick = () => { limparRascunhos(tab); div.remove(); };
+}
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (!el.name || !el.closest || !el.closest('#dados') || el.type === 'file' || el.type === 'checkbox') return;
+  try { localStorage.setItem(chaveRascunho(el), JSON.stringify({ v: el.value, t: Date.now() })); } catch {}
+});
+(() => { const alvo = document.getElementById('dados'); if (alvo) new MutationObserver(bannerRascunhos).observe(alvo, { childList: true }); })();
+
 // Resumo: visão geral do que está publicado e do que falta.
 async function showResumo() {
   const box = $('#dados');
@@ -643,12 +748,14 @@ async function showHistorico(rows) {
 async function showData(tab, salvou = false) {
   if (!salvou && sujo && !confirm('Há alterações não salvas nesta aba. Trocar de aba mesmo assim?')) return;
   sujo = false;
+  if (salvou) limparRascunhos(tab);
   const box = $('#dados'); box.innerHTML = '';
   if (tab === 'avisos') return showAvisos();
   if (tab === 'indicacoes') return showIndicacoes();
   if (tab === 'duvidas') return showDuvidas();
   if (tab === 'acompanhamento') return showAcompanhamento();
   if (tab === 'combinados') return showCombinados();
+  if (tab === 'links') return showLinks();
   if (tab === 'resumo') return showResumo();
   const rows = await api(`/api/admin?tabela=${tab}`);
   if (tab === 'historico') return showHistorico(rows);
@@ -660,10 +767,10 @@ async function showData(tab, salvou = false) {
   if (tab === 'propostas') { box.innerHTML = rows.map(r => `<details><summary>${esc(r.name)} · ${esc(r.kind)} · ${esc(r.created_at?.slice(0, 10))}</summary><p>${esc(r.email)}</p><p>${esc(r.message)}</p></details>`).join('') || '<p>Nenhuma proposta.</p>'; return; }
   if (tab === 'agenda') rows.push({ _novo: true, content: { id: 'evento-' + Date.now(), date: '', title: '', kind: 'Encontro', week: null, description: '', time: null, speaker: null, speaker_status: 'nao_se_aplica', theme: null, suggested_theme: null, audience: 'todas', card_color: '', meeting_url: null, recording_url: null, accept_interest: false } });
 
-  if (tab === 'semanas') { box.appendChild(novaSemana(rows)); box.insertAdjacentHTML('afterbegin', '<input type="search" id="busca-semanas" class="busca" placeholder="Buscar semana pelo número ou título" aria-label="Buscar semana">'); }
+  if (tab === 'semanas') { box.appendChild(novaSemana(rows)); box.insertAdjacentHTML('afterbegin', '<div class="acoes"><input type="search" id="busca-semanas" class="busca" placeholder="Buscar semana pelo número ou título" aria-label="Buscar semana"><button type="button" class="ghost" id="imprimir-semanas">Imprimir semanas</button></div>'); }
   rows.forEach(row => {
     const flat = tab === 'formularios';
-    const data = flat ? Object.fromEntries(Object.entries(row).filter(([k]) => k !== '_novo')) : { ...row.content, ...(tab === 'semanas' ? { files_text: (row.content?.files || []).map(x => `${x.label} | ${x.url}${x.type ? ' | ' + x.type : ''}`).join('\n'), guide_refs_text: (row.content?.guide_refs || []).join(', '), publication_title: row.content?.publication?.title || '', publication_activity: row.content?.publication?.activity || '', publication_support: row.content?.publication?.support || '', publication_mentor: row.content?.publication?.mentor || '' } : {}), ...(tab === 'agenda' ? { id: row.content?.id || row.id, date: row.content?.date || row.event_date || '', visible: row.visible !== false } : {}) };
+    const data = flat ? Object.fromEntries(Object.entries(row).filter(([k]) => k !== '_novo')) : { ...row.content, ...(tab === 'semanas' ? { habilidade: row.content?.habilidade || '', preparacao_mentora: row.content?.preparacao_mentora || '', files_text: (row.content?.files || []).map(x => `${x.label} | ${x.url}${x.type ? ' | ' + x.type : ''}`).join('\n'), guide_refs_text: (row.content?.guide_refs || []).join(', '), publication_title: row.content?.publication?.title || '', publication_activity: row.content?.publication?.activity || '', publication_support: row.content?.publication?.support || '', publication_mentor: row.content?.publication?.mentor || '' } : {}), ...(tab === 'agenda' ? { id: row.content?.id || row.id, date: row.content?.date || row.event_date || '', visible: row.visible !== false } : {}) };
     const title = row._novo ? '+ Adicionar novo' : tab === 'semanas' ? `Semana ${data.number}: ${data.title}` : tab === 'agenda' ? `${data.title || 'Encontro sem título'}` : flat ? `Formulário ${data.number} · ${data.audience}` : `Configurações: ${row.id}`;
     const d = document.createElement('details');
     if (tab === 'semanas') d.dataset.semana = `${data.number} ${data.title || ''}`.toLowerCase();
@@ -694,10 +801,12 @@ async function showData(tab, salvou = false) {
     d.querySelector('.apagar')?.addEventListener('click', () => { if (confirm('Excluir este item?')) run(async () => { await api(`/api/admin?tabela=${tab}`, 'DELETE', { row }); d.remove(); }, 'Excluído.'); });
     box.appendChild(d);
   });
+  if (tab === 'semanas') $('#imprimir-semanas').addEventListener('click', () => imprimirSemanas(rows));
   if (tab === 'semanas') $('#busca-semanas').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(); box.querySelectorAll('details[data-semana]').forEach(x => { x.hidden = !!q && !x.dataset.semana.includes(q); }); });
 }
 document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => {
   const tab = b.dataset.aba;
+  window.abaAtual = tab;
   document.querySelectorAll('[data-aba]').forEach(x => x.classList.toggle('ativa', x === b));
   $('#site').hidden = tab !== 'site'; $('#dados').hidden = tab === 'site';
   say(''); if (tab === 'pessoas') run(async () => showPeople(await api('/api/admin?tabela=pessoas')), ''); else if (tab === 'materiais') run(() => showMateriais(), ''); else if (tab === 'conteudos') run(() => showConteudos(), ''); else if (tab === 'paineis') run(() => showPanelCopy(), ''); else if (tab !== 'site') run(() => showData(tab), '');
@@ -882,12 +991,17 @@ async function resumoExtras(box) {
         <span class="status" id="status-backup" aria-live="polite"></span>
       </article>
     </div>`;
-  Promise.all([api('/api/admin?tabela=duvidas').catch(() => []), api('/api/admin?tabela=acompanhamento').catch(() => [])]).then(([duvidas, duplas]) => {
+  Promise.all([api('/api/admin?tabela=duvidas').catch(() => []), api('/api/admin?tabela=acompanhamento').catch(() => [])]).then(async ([duvidas, duplas]) => {
     const novas = duvidas.filter(d => d.status === 'nova').length;
+    const avaliacoes = await api('/api/admin?tabela=avaliacoes').catch(() => []);
+    const porSemana = {};
+    avaliacoes.forEach(a => { (porSemana[a.semana] ||= []).push(a.nota); });
+    const linhasAval = Object.keys(porSemana).map(Number).sort((a, b) => b - a).slice(0, 8).map(n => { const v = porSemana[n]; return `<li>Semana ${n}: média ${(v.reduce((x, y) => x + y, 0) / v.length).toFixed(1)} (${v.length} resposta${v.length > 1 ? 's' : ''})</li>`; }).join('');
     const limite14 = new Date(Date.now() - 14 * 86400e3).toISOString().slice(0, 10);
     const paradas = duplas.filter(a => !a.ultimo_contato || a.ultimo_contato < limite14);
-    extra.querySelector('.dois')?.insertAdjacentHTML('beforeend', `<article class="caixa"><h3>Caixa e acompanhamento</h3><p>${novas} dúvida(s) nova(s) para responder.</p>${paradas.length ? `<p>Duplas sem contato há mais de 14 dias:</p><ul>${paradas.map(a => `<li>${esc(a.dupla)}${a.ultimo_contato ? ' · último contato ' + esc(a.ultimo_contato) : ' · sem contato registrado'}</li>`).join('')}</ul>` : '<p>Todas as duplas com contato recente.</p>'}</article>`);
+    extra.querySelector('.dois')?.insertAdjacentHTML('beforeend', `<article class="caixa"><h3>Caixa e acompanhamento</h3><p>${novas} dúvida(s) nova(s) para responder.</p><p>Avaliação dos encontros:</p>${linhasAval ? `<ul>${linhasAval}</ul>` : '<p class="ajuda">Ainda sem avaliações.</p>'}${paradas.length ? `<p>Duplas sem contato há mais de 14 dias:</p><ul>${paradas.map(a => `<li>${esc(a.dupla)}${a.ultimo_contato ? ' · último contato ' + esc(a.ultimo_contato) : ' · sem contato registrado'}</li>`).join('')}</ul>` : '<p>Todas as duplas com contato recente.</p>'}</article>`);
   });
+  resumoGraficos(extra, visitas, respostas);
   extra.querySelector('#enviar-avisos')?.addEventListener('click', () => run(async () => {
     const r = await api('/api/avisos', 'POST', {});
     if (r.enviados === 0) throw new Error('Nada novo para enviar.');

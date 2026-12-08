@@ -220,6 +220,21 @@ function renderExtras(){
     slot.innerHTML = '<div id="extras-content"></div>';
     main.parentNode.insertBefore(slot, main.nextSibling);
   }
+  if (!slot.dataset.ligado) {
+    slot.dataset.ligado = '1';
+    slot.addEventListener('change', e => { const c = e.target.closest('[data-checklist]'); if (!c) return; try { const f = JSON.parse(localStorage.getItem('ppe_checklist') || '{}') || {}; f[c.dataset.checklist] = c.checked; localStorage.setItem('ppe_checklist', JSON.stringify(f)); } catch {} });
+    slot.addEventListener('change', e => { const c = e.target.closest('[data-habilidade]'); if (!c) return; try { const f = JSON.parse(localStorage.getItem('ppe_habilidades') || '{}') || {}; f[c.dataset.habilidade] = c.checked; localStorage.setItem('ppe_habilidades', JSON.stringify(f)); } catch {} });
+    slot.addEventListener('click', async e => {
+      const b = e.target.closest('[data-nota]'); if (!b) return;
+      const box = b.closest('#avaliacao-box'), st = box.querySelector('.status');
+      st.textContent = 'Enviando…';
+      try {
+        const r = await fetch('/api/avaliacao', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ semana: Number(b.dataset.semana), nota: Number(b.dataset.nota) }) });
+        if (r.status === 201) { try { localStorage.setItem('ppe_avaliado_' + b.dataset.semana, '1'); } catch {} box.innerHTML = '<p style="margin:0">Obrigada pela avaliação!</p>'; }
+        else { const j = await r.json().catch(() => ({})); st.textContent = j.error || 'Não foi possível enviar.'; }
+      } catch { st.textContent = 'Sem conexão. Tente novamente.'; }
+    });
+  }
   if (!document.getElementById('duvida-form')) {
     const box = document.createElement('div');
     box.innerHTML = `<h2 style="font-size:1.4rem;margin:32px 0 6px">Caixa de dúvidas</h2><p style="margin:0 0 12px">Escreva sua dúvida. A equipe responde por aqui; depois de respondida, ela aparece em “Perguntas respondidas” para todas. Seu nome é opcional.</p><form id="duvida-form" style="display:grid;gap:10px;background:#fff;border:1px solid #e3d6f5;border-radius:12px;padding:14px"><label>Nome (opcional)<input name="nome" maxlength="80" style="width:100%"></label><label>Sua dúvida<textarea name="texto" rows="4" minlength="5" maxlength="1000" required style="width:100%"></textarea></label><input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px"><div><button type="submit" style="background:#4b1e8a;color:#fff;border:0;border-radius:8px;padding:10px 16px;cursor:pointer">Enviar dúvida</button></div><p class="status" aria-live="polite" style="margin:0"></p></form>`;
@@ -237,11 +252,47 @@ function renderExtras(){
     });
   }
 
+  const pub = (D.weeks || []).filter(w => w.published === true);
+  const ultima = pub.reduce((m, w) => Math.max(m, Number(w.number) || 0), 0);
+  let habs = []; try { habs = [...new Set(pub.map(w => w.habilidade).filter(Boolean))]; } catch {}
+  let feitas = {}; try { feitas = JSON.parse(localStorage.getItem('ppe_habilidades') || '{}') || {}; } catch {}
+  let avaliado = false; try { avaliado = !!ultima && localStorage.getItem('ppe_avaliado_' + ultima) === '1'; } catch {}
+  const habilidades = habs.length ? `<div style="${card};margin-bottom:24px"><h2 style="font-size:1.4rem;margin:0 0 8px">Habilidades desta jornada</h2><p style="margin:0 0 8px;color:#555">Marque as que você já praticou. Fica salvo só neste navegador.</p>${habs.map(h => `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-habilidade="${esc(h)}"${feitas[h] ? ' checked' : ''}> ${esc(h)}</label>`).join('')}</div>` : '';
+  const avaliacao = ultima && !avaliado ? `<div style="${card};margin-bottom:24px" id="avaliacao-box"><h2 style="font-size:1.4rem;margin:0 0 8px">Como foi o encontro da semana ${ultima}?</h2><p style="margin:0 0 8px;color:#555">Nota de 1 (pouco) a 5 (muito). É anônimo.</p><div style="display:flex;gap:8px;flex-wrap:wrap">${[1,2,3,4,5].map(n => `<button type="button" data-nota="${n}" data-semana="${ultima}" style="border:1px solid #4b1e8a;background:#fff;color:#4b1e8a;border-radius:8px;padding:8px 14px;cursor:pointer">${n}</button>`).join('')}</div><p class="status" aria-live="polite" style="margin:8px 0 0"></p></div>` : '';
   const card = 'background:#fff;border:1px solid #e3d6f5;border-radius:12px;padding:12px 14px';
   const combinados = D.combinados ? `<div style="${card};margin-bottom:24px"><h2 style="font-size:1.4rem;margin:0 0 8px">Combinados da dupla</h2><div style="white-space:pre-line">${esc(D.combinados)}</div></div>` : '';
   const faq = (D.faq || []).length ? `<h2 style="font-size:1.4rem;margin:0 0 12px">Perguntas respondidas</h2><div style="display:grid;gap:10px;margin-bottom:24px">${D.faq.map(f => `<details style="${card}"><summary><strong>${esc(f.texto)}</strong></summary><p style="white-space:pre-line;margin:8px 0 0">${esc(f.resposta || '')}</p></details>`).join('')}</div>` : '';
   const lista = (D.indicacoes || []).filter(i => i && i.titulo);
   const indicacoes = lista.length ? `<h2 style="font-size:1.4rem;margin:0 0 12px">Indicações e publicações</h2><ul style="list-style:none;padding:0;margin:0 0 24px;display:grid;gap:12px">${lista.map(i => `<li style="${card}"><span style="display:inline-block;font-size:.8rem;background:#f1eaff;color:#4b1e8a;border-radius:999px;padding:2px 10px;margin-bottom:6px">${esc(i.tipo || 'Indicação')}</span><div>${i.link ? `<a href="${esc(i.link)}" target="_blank" rel="noopener"><strong>${esc(i.titulo)}</strong></a>` : `<strong>${esc(i.titulo)}</strong>`}${i.autoria ? ` · ${esc(i.autoria)}` : ''}</div>${i.comentario ? `<p style="margin:6px 0 0">${esc(i.comentario)}</p>` : ''}</li>`).join('')}</ul>` : '';
-  document.getElementById('extras-content').innerHTML = combinados + faq + indicacoes;
+function checklistHTML(){
+  const w = (D.weeks || []).filter(x => x.published === true && Array.isArray(x.steps) && x.steps.length).sort((a, b) => Number(b.number) - Number(a.number))[0];
+  if (!w) return '';
+  let marc = {}; try { marc = JSON.parse(localStorage.getItem('ppe_checklist') || '{}') || {}; } catch {}
+  return `<div style="background:#fff;border:1px solid #e3d6f5;border-radius:12px;padding:12px 14px;margin-bottom:24px"><h2 style="font-size:1.4rem;margin:0 0 8px">Checklist da semana ${esc(w.number)}</h2>${w.steps.map((s, i) => `<label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="checkbox" data-checklist="${w.number}|${i}"${marc[w.number + '|' + i] ? ' checked' : ''}> <span>${esc(s)}</span></label>`).join('')}</div>`;
 }
-function render(){ renderMain(); renderAvisos(); renderExtras(); }
+  document.getElementById('extras-content').innerHTML = proximoEncontro() + checklistHTML() + habilidades + avaliacao + combinados + faq + indicacoes;
+}
+function proximoEncontro(){
+  const hoje = today();
+  const e = (D.events || []).filter(x => x && x.kind !== 'Formulário' && x.date >= hoje).sort((a, b) => a.date.localeCompare(b.date))[0];
+  if (!e) return '';
+  const dias = Math.round((new Date(e.date + 'T12:00:00') - new Date(hoje + 'T12:00:00')) / 86400000);
+  const quando = dias === 0 ? 'Hoje' : dias === 1 ? 'Amanhã' : `Faltam ${dias} dias`;
+  return `<div style="background:#4b1e8a;color:#fff;border-radius:12px;padding:14px 16px;margin-bottom:24px"><div style="font-size:.85rem;opacity:.9">Próximo encontro · ${quando}</div><strong style="font-size:1.1rem">${esc(e.title || 'Encontro')}</strong><div>${e.date.split('-').reverse().join('/')}${e.time ? ' · ' + esc(e.time) : ''}</div></div>`;
+}
+let buscaLigada = false;
+function renderBusca(){
+  const main = document.getElementById('main'); if (!main) return;
+  main.querySelector('#busca-materiais')?.remove();
+  const h = main.querySelector('h1');
+  if (!h || !/Materiais/i.test(h.textContent)) return;
+  const input = document.createElement('input');
+  input.id = 'busca-materiais'; input.type = 'search'; input.placeholder = 'Buscar material pelo nome'; input.setAttribute('aria-label', 'Buscar material');
+  input.style.cssText = 'width:100%;max-width:420px;margin:12px 0;padding:10px;border:1px solid #bbb;border-radius:8px;font:inherit';
+  h.insertAdjacentElement('afterend', input);
+  input.addEventListener('input', () => {
+    const q = input.value.trim().toLowerCase();
+    main.querySelectorAll('.resource, .card').forEach(x => { x.hidden = !!q && !x.textContent.toLowerCase().includes(q); });
+  });
+}
+function render(){ renderMain(); renderBusca(); renderAvisos(); renderExtras(); }

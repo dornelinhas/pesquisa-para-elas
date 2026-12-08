@@ -44,7 +44,7 @@ export function forMentees(d) {
     indicacoes: indicacoesAtivas(d.indicacoes),
     mentees: visibleProfiles(d.mentees),
     weeks: d.weeks.map(w => ({
-      ...pick(w, ['number', 'sort_order', 'title', 'start', 'end', 'published', 'release_on', 'hold', 'summary', 'concept', 'learn', 'steps', 'delivery', 'files', 'guide_refs', 'classroom_url', 'materials_url']),
+      ...pick(w, ['number', 'sort_order', 'title', 'start', 'end', 'published', 'release_on', 'hold', 'summary', 'concept', 'learn', 'steps', 'delivery', 'files', 'guide_refs', 'classroom_url', 'materials_url', 'habilidade']),
       ...(w.publication ? { publication: pick(w.publication, ['title', 'activity', 'support']) } : {})
     })),
     events: d.events.filter(e => e.kind !== 'Formulário' && visibleTo(e, 'mentorada')).map(e => pick(e, ['id', 'date', 'title', 'kind', 'time', 'speaker', 'theme', 'description', 'meeting_url', 'recording_url'])),

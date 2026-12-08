@@ -10,7 +10,8 @@ const TABLES = {
   historico: { t: 'ppe_historico', order: 'feito_em.desc', id: ['id'], readOnly: true },
   visitas: { t: 'ppe_visitas', order: 'dia.desc', id: ['dia', 'pagina'], readOnly: true },
   acompanhamento: { t: 'ppe_acompanhamento', order: 'ultimo_contato.asc', id: ['id'] },
-  duvidas: { t: 'ppe_duvidas', order: 'created_at.desc', id: ['id'] }
+  duvidas: { t: 'ppe_duvidas', order: 'created_at.desc', id: ['id'] },
+  avaliacoes: { t: 'ppe_avaliacoes', order: 'created_at.desc', id: ['id'], readOnly: true }
 };
 
 // Registro das alterações feitas no admin. Falha ao registrar não desfaz a alteração já confirmada.

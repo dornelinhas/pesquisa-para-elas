@@ -80,6 +80,22 @@ Na aba **Combinados da dupla**, escreva o texto dos combinados (comunicação, l
 ## Semanas: situação e busca
 Na lista de semanas, cada card mostra a situação (Liberada, Segurada, Rascunho ou Oculta) em cor. A caixa de busca filtra pelo número ou pelo título.
 
+## Habilidade e preparação da semana
+Em cada semana há dois campos novos:
+- **Habilidade trabalhada nesta semana** (ex.: comunicação, metas): as mentoradas veem a lista das habilidades das semanas liberadas e marcam as que já praticaram. A marcação fica só no navegador delas.
+- **Preparação de 15 minutos para a mentora**: aparece só no painel das mentoras, na semana liberada mais recente que tiver texto. As mentoradas não recebem esse campo.
+
+## Avaliação dos encontros
+As mentoradas dão uma nota de 1 a 5 para a última semana liberada, de forma anônima. As médias por semana aparecem no Resumo. Para ativar, rode de novo `supabase/acompanhamento_e_duvidas.sql` (é seguro rodar outra vez).
+
+## Novidades de uso do dia a dia
+- **Verificar links** (grupo Configurações): testa anexos, formulários, Classroom, encontros e gravações. Mostra só os que falham.
+- **Planilhas (CSV)** no Resumo: propostas, avaliações e respostas dos formulários, para abrir no Excel ou no Google Planilhas.
+- **Gráficos** no Resumo: visitas por dia, respostas por formulário.
+- **Imprimir semanas**: na aba Semanas, gera uma versão só de texto para revisar no papel.
+- **Rascunho automático**: se a página fechar com algo escrito e sem salvar, o admin oferece restaurar ao voltar à aba. Descartar apaga.
+- **Painéis**: busca nos materiais; contagem para o próximo encontro; checklist da semana (a mentorada marca o que fez, só no navegador dela).
+
 ## Lembretes de liberação por e-mail (opcional)
 O Resumo lista as semanas e formulários que foram liberados e ainda não tiveram aviso. O envio só aparece se estas variáveis estiverem configuradas na Vercel (Settings → Environment Variables):
 - `RESEND_API_KEY`: chave da conta Resend.

@@ -1,5 +1,5 @@
--- Acompanhamento das duplas e caixa de dúvidas. Execute UMA vez no SQL Editor do Supabase.
--- Não altera dados existentes.
+-- Acompanhamento das duplas, caixa de dúvidas e avaliação dos encontros. Execute no SQL Editor do Supabase.
+-- Pode rodar de novo sem problema. Não altera dados existentes.
 -- Acompanhamento: só a conta de admin lê e altera. Nunca aparece nos painéis.
 -- Dúvidas: qualquer pessoa no painel envia; só o admin lê os nomes. Somente dúvidas respondidas e não arquivadas aparecem, sem nome, para todas.
 begin;
@@ -51,5 +51,22 @@ create policy ppe_duvidas_enviar on public.ppe_duvidas for insert to anon, authe
 drop policy if exists ppe_duvidas_respondidas on public.ppe_duvidas;
 create policy ppe_duvidas_respondidas on public.ppe_duvidas for select to anon
   using (status = 'respondida');
+
+create table if not exists public.ppe_avaliacoes (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  semana int not null check (semana between 1 and 15),
+  nota int not null check (nota between 1 and 5)
+);
+alter table public.ppe_avaliacoes enable row level security;
+revoke all on public.ppe_avaliacoes from anon, authenticated;
+grant insert on public.ppe_avaliacoes to anon;
+grant select, insert, update, delete on public.ppe_avaliacoes to authenticated;
+drop policy if exists ppe_avaliacoes_enviar on public.ppe_avaliacoes;
+create policy ppe_avaliacoes_enviar on public.ppe_avaliacoes for insert to anon, authenticated with check (true);
+drop policy if exists ppe_avaliacoes_admin on public.ppe_avaliacoes;
+create policy ppe_avaliacoes_admin on public.ppe_avaliacoes for all to authenticated
+  using ((auth.jwt() ->> 'email') = 'pesquisaparaelasoficial+admin@gmail.com')
+  with check ((auth.jwt() ->> 'email') = 'pesquisaparaelasoficial+admin@gmail.com');
 
 commit;
